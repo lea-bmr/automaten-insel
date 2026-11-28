@@ -36,3 +36,39 @@ function diagramSVG(o){
     s+=`<g class="node" data-node="${k}"><circle cx="${x}" cy="${y}" r="58" fill="${act?'#ffd23f':'#fff'}" stroke="${sel?'#ff6b00':'#1d3557'}" stroke-width="${sel?8:5}" ${sel?'stroke-dasharray="10 6"':''}/><text x="${x}" y="${y+8}" text-anchor="middle" font-size="${nm.length>7?21:24}" font-weight="900" font-style="italic" fill="#1d3557">${txt}</text></g>`;}
   return s+"</svg>";}
 
+
+// Allgemeines Zustandsdiagramm (ab Mission 3): beliebig viele Zustände an festen Positionen.
+// o.nodes: [{k,x,y}] · o.arrows: [{from,to,label,out,bad,bend}] · o.start · o.ends: [k] (Endzustand = Doppelkreis)
+// o.active (gelb) · o.sel (gestrichelt) · o.flash (Index des Pfeils, der orange aufleuchtet) · o.mark: {Index:true} (rot markierte Pfeile)
+const NAME2={aus:"AUS",an:"AN",blinkt:"BLINKT",unten:"UNTEN",oben:"OBEN",gesperrt:"GESPERRT",schiff:"SCHIFF",kunten:"UNTEN",koben:"OBEN",kschiff:"ÜBER SCHIFF",
+  s0:"START",s1:"1 RICHTIG",s2:"2 RICHTIG",s3:"3 RICHTIG",offen6:"OFFEN",boden:"AM BODEN",heizt:"HEIZT",fliegt:"FLIEGT"};
+function diagram2(o){
+  o=Object.assign({nodes:[],arrows:[],start:null,ends:[],active:null,sel:null,flash:null,w:640,h:330,r:46,startMark:false},o);
+  const R=o.r,P={};o.nodes.forEach(n=>P[n.k]=n);
+  const cx=o.nodes.reduce((a,n)=>a+n.x,0)/(o.nodes.length||1),cy=o.nodes.reduce((a,n)=>a+n.y,0)/(o.nodes.length||1);
+  let s=`<svg class="diag d2" viewBox="0 0 ${o.w} ${o.h}"><defs>${[["a2","#1d3557"],["a2r","#e63946"],["a2y","#ff9f1c"]].map(([id,c])=>`<marker id="${id}" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="8" refY="5" orient="auto" viewBox="0 0 10 10"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join("")}</defs><rect class="bg" x="0" y="0" width="${o.w}" height="${o.h}" fill="transparent"/>`;
+  const labels=[];
+  o.arrows.forEach((a,i)=>{const A=P[a.from],B=P[a.to];if(!A||!B)return;
+    const dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,nx=-uy,ny=ux;
+    const rev=o.arrows.some(b=>b.from===a.to&&b.to===a.from);const bend=a.bend!=null?a.bend:(rev?38:0);
+    const mx=(A.x+B.x)/2+nx*bend,my=(A.y+B.y)/2+ny*bend;
+    const d1=Math.hypot(mx-A.x,my-A.y)||1,d2=Math.hypot(mx-B.x,my-B.y)||1;
+    const sx=A.x+(mx-A.x)/d1*R,sy=A.y+(my-A.y)/d1*R,ex=B.x+(mx-B.x)/d2*(R+3),ey=B.y+(my-B.y)/d2*(R+3);
+    const bad=a.bad||(o.mark&&o.mark[i]),fl=o.flash===i;const col=bad?"#e63946":fl?"#ff9f1c":"#1d3557",mk=bad?"a2r":fl?"a2y":"a2";
+    const d=`M${sx.toFixed(1)},${sy.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+    s+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="4.5" marker-end="url(#${mk})"/><path class="hit" data-arrow="${i}" d="${d}" fill="none" stroke="transparent" stroke-width="20"/>`;
+    if(a.label){const lx=.25*sx+.5*mx+.25*ex,ly=.25*sy+.5*my+.25*ey;labels.push({i,lx,ly,a,col,bad});}});
+  if(o.start&&P[o.start]){const n=P[o.start];let vx=n.x-cx,vy=n.y-cy;const l=Math.hypot(vx,vy);if(l<1){vx=-1;vy=0;}else{vx/=l;vy/=l;}
+    if(o.startDir){vx=o.startDir[0];vy=o.startDir[1];}
+    const x1=n.x+vx*(R+46),y1=n.y+vy*(R+46),x2=n.x+vx*(R+3),y2=n.y+vy*(R+3);
+    s+=`<g class="startmark"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.startBad?'#e63946':'#1d3557'}" stroke-width="4.5" marker-end="url(#${o.startBad?'a2r':'a2'})"/><text x="${x1}" y="${y1-8}" text-anchor="middle" font-size="13" font-weight="700" fill="#1d3557">Start</text></g>`;}
+  for(const n of o.nodes){const act=o.active===n.k,sel=o.sel===n.k,end=o.ends.includes(n.k);const nm=NAME2[n.k]||n.k;
+    const fs=nm.length>9?13:nm.length>7?14.5:nm.length>5?17:19;
+    const txt=nm.includes(" ")&&nm.length>7?nm.split(" ").map((t,i,arr)=>`<tspan x="${n.x}" dy="${i?fs+2:-(arr.length-1)*(fs+2)/2}">${t}</tspan>`).join(""):nm;
+    s+=`<g class="node" data-node="${n.k}"><circle cx="${n.x}" cy="${n.y}" r="${R}" fill="${act?'#ffd23f':'#fff'}" stroke="${sel?'#ff6b00':'#1d3557'}" stroke-width="${sel?7:4.5}" ${sel?'stroke-dasharray="9 6"':''}/>${end?`<circle cx="${n.x}" cy="${n.y}" r="${R-7}" fill="none" stroke="#1d3557" stroke-width="3"/>`:""}<text x="${n.x}" y="${n.y+fs/3}" text-anchor="middle" font-size="${fs}" font-weight="900" font-style="italic" fill="#1d3557">${txt}</text></g>`;}
+  for(const L of labels){const lines=[L.a.label];if(L.a.out)lines.push("Ausgabe: "+L.a.out);const w=Math.max(36,Math.max(...lines.map(t=>t.length))*7.6+16),h=lines.length>1?38:24;
+    s+=`<g class="hit" data-arrow="${L.i}"><rect x="${L.lx-w/2}" y="${L.ly-h/2}" width="${w}" height="${h}" rx="7" fill="${L.bad?'#ffe2e2':'#fff'}" stroke="${L.col}" stroke-width="2"/>`;
+    lines.forEach((t,j)=>{s+=`<text x="${L.lx}" y="${L.ly-h/2+16+j*16}" text-anchor="middle" font-size="${j?12:13.5}" font-weight="700" fill="${j?'#b35c00':L.col}">${t}</text>`;});s+=`</g>`;}
+  return s+"</svg>";}
+// Simulation: in welchen Zustand führt eine Eingabe? (kein passender Pfeil → Zustand bleibt)
+function step2(arrows,state,input){const a=arrows.find(x=>x.from===state&&(x.label===input||(x.label||"").split(" oder ").includes(input)));return a?{to:a.to,i:arrows.indexOf(a),out:a.out}:null;}

@@ -120,6 +120,30 @@ svg text{font-family:"Segoe UI",sans-serif}
 @keyframes snackdrop{0%{transform:translateY(-90px);opacity:0}30%{opacity:1}100%{transform:translateY(0);opacity:1}}
 .sn-coin{animation:coinin .5s forwards}
 @keyframes coinin{0%{transform:translateX(46px);opacity:1}80%{transform:translateX(0);opacity:1}100%{transform:translateX(0);opacity:0}}
+/* Aufheben: Flug in den Rucksack */
+.flyer{position:fixed;z-index:70;font-size:44px;margin:-28px 0 0 -28px;width:56px;height:56px;display:flex;align-items:center;justify-content:center;background:#fff;border:4px solid #ffb703;border-radius:50%;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;transition:transform .8s cubic-bezier(.5,-.3,.6,1),opacity .8s}
+.bump{animation:bump .45s}
+@keyframes bump{0%{transform:skew(-6deg) scale(1)}40%{transform:skew(-6deg) scale(1.25)}100%{transform:skew(-6deg) scale(1)}}
+#nameHint{font-size:14px;opacity:.85;margin-top:4px}
+/* Diagramm-Editor und Tabellen */
+.ed-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.ed-tools .qopt,.labels .qopt.sm{font-size:14px;padding:6px 10px;border-width:2px}
+.qopt.on{border-color:#ff6b00;background:#fff3d6}
+.edl{font-weight:800;font-size:14px;color:#1d3557;min-width:86px}
+.edsvg svg{cursor:crosshair}
+.ztab{border-collapse:collapse;margin:8px auto;font-size:16px}
+.ztab th,.ztab td{border:2px solid #1d3557;padding:6px 12px;text-align:center}
+.ztab th{background:#1d3557;color:#fff}
+.ztab tr.hl td{background:#fff3b0}
+.cell{min-width:96px;border:2px dashed #1d3557;background:#fff;border-radius:8px;padding:5px 8px;font-weight:800;cursor:pointer;font-size:15px}
+.cell.bad{border-color:#e63946;background:#ffe2e2}
+.keypad{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.key{width:64px;height:64px;border-radius:14px;border:4px solid #1d3557;background:#fff;font-size:30px;cursor:pointer;font-weight:900}
+.key:hover{background:#eef4ff}
+.rules{background:#eef4ff;border-radius:10px;padding:8px 14px;margin:0 0 8px;font-size:15px;line-height:1.5}
+.ztab.sm{font-size:14px;margin:4px auto}.ztab.sm th,.ztab.sm td{padding:3px 10px}
+/* Tildas Sprechblase bleibt beim Scrollen im Missionsfenster sichtbar */
+.modal .tilda{position:sticky;top:-20px;z-index:4;background:linear-gradient(#232a6c,#28216c);margin:10px -24px;padding:8px 24px;border-bottom:2px solid rgba(255,255,255,.15)}
 </style>
 </head>
 <body>
@@ -136,8 +160,9 @@ svg text{font-family:"Segoe UI",sans-serif}
       </div>
     </div>
     <div id="startNew" class="hidden">
-      <div style="font-weight:800;margin-bottom:6px">Dein Name</div>
-      <input type="text" id="inName" maxlength="20" placeholder="z. B. Lena">
+      <div style="font-weight:800;margin-bottom:6px">Dein Fantasiename</div>
+      <input type="text" id="inName" maxlength="20" placeholder="z. B. Kapitän Kiwi" autocomplete="off">
+      <div id="nameHint">🕵️ Bitte keinen echten Namen eingeben – denk dir einen Spielnamen aus!</div>
       <div style="font-weight:800;margin:12px 0 6px">Wähle deine Figur</div>
       <div class="row" id="figs"></div>
       <div style="font-weight:800;margin:12px 0 6px">Farbe</div>
@@ -163,7 +188,7 @@ svg text{font-family:"Segoe UI",sans-serif}
 <div id="hud" class="hidden">
   <div id="task" class="panel"><div class="lbl">Deine Aufgabe</div><div class="txt" id="taskTxt"></div></div>
   <div id="topbtns">
-    <button class="btn small blue" data-open="inv">🎒 Inventar <span style="opacity:.7">(I)</span></button>
+    <button class="btn small blue" data-open="inv">🎒 Rucksack <span style="opacity:.7">(I)</span></button>
     <button class="btn small blue" data-open="book">📒 Handbuch <span style="opacity:.7">(H)</span></button>
     <button class="btn small blue" data-open="mis">🗺️ Missionen <span style="opacity:.7">(M)</span></button>
     <button class="btn small" data-open="save">💾 Fortschritt</button>
@@ -171,7 +196,7 @@ svg text{font-family:"Segoe UI",sans-serif}
   </div>
   <div id="prompt" class="panel hidden"></div>
   <div id="player" class="panel"></div>
-  <div id="keys" class="panel">⬆⬇⬅➡ laufen · <b>E</b> benutzen · <b>Esc</b> schließen</div>
+  <div id="keys" class="panel">⬆⬇⬅➡ laufen · <b>E</b> benutzen · 🖱️ anklicken = aufheben · <b>Esc</b> schließen</div>
 </div>
 <div id="dialog" class="panel hidden"><div class="face" id="dFace"></div><div class="who" id="dWho"></div><div class="say" id="dSay"></div><div class="more">Klick / E ▶</div></div>
 <div id="ov" class="overlay hidden"><div class="modal panel" id="ovBox"></div></div>
@@ -215,9 +240,23 @@ const ITEMS={
  fetzen1:{ic:"🧾",n:"Anleitungsfetzen 1",d:"Ein Stück der Bedienungsanleitung vom Snackautomaten."},
  fetzen2:{ic:"🧾",n:"Anleitungsfetzen 2",d:"Ein Stück der Bedienungsanleitung vom Snackautomaten."},
  fetzen3:{ic:"🧾",n:"Anleitungsfetzen 3",d:"Ein Stück der Bedienungsanleitung vom Snackautomaten."},
- plan2:{ic:"📜",n:"Snackautomat-Plan",d:"Der reparierte Bauplan des Snackautomaten."}};
+ plan2:{ic:"📜",n:"Snackautomat-Plan",d:"Der reparierte Bauplan des Snackautomaten."},
+ schaltplan:{ic:"📋",n:"Schaltplan",d:"Der Schaltplan des Leuchtturm-Lichts."},
+ gluehbirne:{ic:"💡",n:"Glühbirne",d:"Eine neue Glühbirne für den Leuchtturm."},
+ plan3:{ic:"📜",n:"Leuchtturm-Plan",d:"Die reparierte Zustandstabelle des Leuchtturms."},
+ tabelle4:{ic:"📄",n:"Zugbrücken-Tabelle",d:"Die Zustandstabelle der Zugbrücke."},
+ zahnrad:{ic:"⚙️",n:"Zahnrad",d:"Ein Ersatz-Zahnrad für die Zugbrücke."},
+ plan4:{ic:"📜",n:"Zugbrücken-Plan",d:"Dein selbst gezeichnetes Diagramm der Zugbrücke."},
+ anleitung5:{ic:"📘",n:"Kran-Anleitung",d:"So soll der Hafenkran arbeiten."},
+ schraube:{ic:"🔩",n:"Schraube",d:"Eine große Schraube für den Kran."},
+ plan5:{ic:"📜",n:"Kran-Plan",d:"Der verbesserte Bauplan des Hafenkrans."},
+ plan6a:{ic:"🗺️",n:"Schlossplan, linke Hälfte",d:"Ein Teil des Diagramms vom Codeschloss."},
+ plan6b:{ic:"🗺️",n:"Schlossplan, rechte Hälfte",d:"Ein Teil des Diagramms vom Codeschloss."},
+ plan6:{ic:"📜",n:"Codeschloss-Plan",d:"Das Diagramm des Bunker-Codeschlosses."},
+ bausteine:{ic:"🧩",n:"Bausteine",d:"Bausteine für deinen eigenen Ballon-Automaten."},
+ plan7:{ic:"📜",n:"Ballon-Plan",d:"Dein selbst entworfener Ballon-Automat."}};
 // Missionen, die schon spielbar sind (alle anderen zeigen „kommt bald“)
-const PLAYABLE=["m1","m2"];
+const PLAYABLE=["m1","m2","m3","m4","m5","m6","m7"];
 const CARDS={
  zustand:{t:"Zustand",x:"Ein <b>Zustand</b> beschreibt, wie ein Automat <b>gerade</b> ist. Die Tür ist entweder <b>ZU</b> oder <b>OFFEN</b>. Sie kann nicht beides gleichzeitig sein.",b:"Im Diagramm zeichnet man jeden Zustand als <b>Kreis</b>.",
    q:"Welche Antwort ist ein Zustand der Tür?",o:["OFFEN","Knopf drücken","die Hütte"],c:0,h:"Ein Zustand sagt, wie die Tür gerade IST – nicht, was jemand tut."},
@@ -229,7 +268,17 @@ const CARDS={
    q:"Was ist beim Snackautomaten eine Ausgabe?",o:["Münze einwerfen","der Snack","Taste drücken"],c:1,h:"Eine Ausgabe kommt aus dem Automaten heraus."},
  merken:{t:"Ein Automat merkt sich etwas",x:"Ein Automat <b>merkt sich</b> etwas durch seinen <b>Zustand</b>. Im Zustand <b>GELD DRIN</b> „weiß“ der Snackautomat, dass schon eine Münze eingeworfen wurde. Nur dann gibt er beim Drücken der Taste einen Snack aus.",b:"Bei einer <b>unpassenden Eingabe</b> bleibt der Automat in seinem Zustand. Drückst du im Zustand WARTET die Taste, passiert nichts.",
    q:"Im Automaten ist kein Geld. Du drückst die Taste. Was passiert?",o:["Es kommt ein Snack heraus.","Nichts. Der Automat bleibt im Zustand WARTET.","Der Automat geht in den Zustand GELD DRIN."],c:1,h:"Schau ins Diagramm: Gibt es bei WARTET einen Pfeil mit „Taste drücken“?"}};
-const CARD_ORDER=["zustand","uebergang","start","eingabe","merken","Zustandstabelle","Diagramm zeichnen","Fehler finden","Endzustand","Automat oder KI?"];
+ CARDS.tabelle={t:"Zustandstabelle",x:"Eine <b>Zustandstabelle</b> zeigt die Regeln eines Automaten als Tabelle. In jeder Zeile steht: <b>Zustand vorher</b>, <b>Eingabe</b> und <b>Zustand nachher</b>.",b:"Tabelle und Diagramm zeigen dieselben Regeln – nur anders aufgeschrieben.",
+   q:"Was steht in einer Zeile der Zustandstabelle?",o:["Zustand vorher, Eingabe, Zustand nachher","Name, Farbe und Größe des Automaten","nur die Eingaben"],c:0,h:"Denk an einen Pfeil im Diagramm: Wo beginnt er, was steht dran, wo endet er?"};
+CARDS.diagramm={t:"Diagramm zeichnen",x:"So wird aus einer Tabelle ein Diagramm: <b>1.</b> Für jeden Zustand einen Kreis zeichnen. <b>2.</b> Für jede Zeile einen Pfeil von „vorher“ nach „nachher“ ziehen. <b>3.</b> Die Eingabe an den Pfeil schreiben.",b:"Zum Schluss markierst du den Startzustand mit einem kleinen Pfeil.",
+   q:"Eine Tabelle hat 4 Zeilen, in denen sich der Zustand ändert. Wie viele Pfeile hat das Diagramm?",o:["2","4","8"],c:1,h:"Aus jeder Zeile wird ein Pfeil."};
+CARDS.fehler={t:"Fehler finden",x:"Um Fehler in einem Diagramm zu finden, vergleichst du es Schritt für Schritt mit der Anleitung: Stimmt der <b>Startzustand</b>? Zeigt jeder <b>Pfeil</b> in die richtige Richtung? Steht die richtige <b>Eingabe</b> dran?",b:"Tipp: Spiel den Automaten im Kopf durch – Eingabe für Eingabe.",
+   q:"Laut Anleitung führt „Hoch“ von UNTEN nach OBEN. Im Diagramm zeigt der Pfeil von OBEN nach UNTEN. Was ist falsch?",o:["die Richtung des Pfeils","der Name des Zustands","die Farbe des Kreises"],c:0,h:"Wo beginnt der Pfeil und wo endet er?"};
+CARDS.endzustand={t:"Endzustand",x:"Ein <b>Endzustand</b> ist ein Zustand, in dem der Automat sein <b>Ziel erreicht</b> hat. Beim Codeschloss ist das OFFEN.",b:"Im Diagramm zeichnet man den Endzustand mit einem <b>doppelten Kreis</b>.",
+   q:"Woran erkennst du den Endzustand im Diagramm?",o:["am Startpfeil","am doppelten Kreis","am kleinsten Kreis"],c:1,h:"Schau dir den Kreis OFFEN genau an."};
+CARDS.ki={t:"Automat oder KI?",x:"Ein <b>Automat</b> folgt nur seinen festen <b>Regeln</b> – genau wie in deinem Bauplan. Er denkt nicht nach und lernt nichts dazu. Eine <b>KI</b> (künstliche Intelligenz) wurde mit sehr vielen Beispielen trainiert. Sie kann auch auf Neues reagieren, macht dabei aber manchmal Fehler.",b:"Bei einem Automaten weißt du immer genau, was passiert: <b>gleicher Zustand + gleiche Eingabe = gleiches Ergebnis</b>.",
+   q:"Dein Ballon ist AM BODEN und du drückst „Brenner an“. Was passiert?",o:["Jedes Mal etwas anderes.","Immer das Gleiche – genau wie im Bauplan.","Der Ballon überlegt, was er möchte."],c:1,h:"Ein Automat folgt nur seinen Regeln."};
+const CARD_ORDER=["zustand","uebergang","start","eingabe","merken","tabelle","diagramm","fehler","endzustand","ki"];
 /* ===== 02-fortschritt.js ===== */
 /* =========================================================
    ZUSTAND / FORTSCHRITTSCODE
@@ -237,9 +286,11 @@ const CARD_ORDER=["zustand","uebergang","start","eingabe","merken","Zustandstabe
 let S=null; // Spielstand
 // Felder des Spielstands. WICHTIG: Neue Felder nur ERGÄNZEN, nie umbenennen oder entfernen –
 // alte Fortschrittscodes werden mit Object.assign(newState(...), alterStand) geladen.
-// v: Version (1 = Prototyp, 2 = ab Mission 2) · x,z,ry: Position/Blickrichtung · inv: Inventar · cards: Wissenskarten
-// f: Merker (intro, chest, m1done, m2seen, k1..k3 = Kisten im Dorf, m2done) · un: Freigaben · m1,m2: aktueller Schritt der Mission
-function newState(name,fig,col){return{v:2,name,fig,col,x:4,z:60,ry:Math.PI,inv:[],cards:[],f:{},un:[],m1:0,m2:0};}
+// v: Version (1 = Prototyp, 2 = Mission 2, 3 = alle Missionen) · x,z,ry: Position/Blickrichtung · top: 1 = auf dem Gipfel
+// d4,d7: selbst gezeichnete Diagramme aus Mission 4 und 7 · inv: Inventar (Rucksack) · cards: Wissenskarten · un: Freigaben · m1..m7: aktueller Schritt der Mission
+// f: Merker – intro, chest (Werkzeugkiste offen), k1..k3 (Kisten im Dorf offen), kiste_<id> (weitere Kisten offen),
+//    g_<gegenstand> (Gegenstand aufgehoben), mNseen (Automat ausprobiert), mNdone (Mission geschafft)
+function newState(name,fig,col){return{v:3,name,fig,col,x:4,z:60,ry:Math.PI,top:0,inv:[],cards:[],f:{},un:[],m1:0,m2:0,m3:0,m4:0,m5:0,m6:0,m7:0,d4:null,d7:null};}
 function hsh(s){let h=2166136261>>>0; s="AUTOMATENINSEL#"+s.toUpperCase().replace(/\s+/g,""); for(let i=0;i<s.length;i++){h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(36);}
 function chk(s){let h=5381;for(let i=0;i<s.length;i++)h=(Math.imul(h,33)^s.charCodeAt(i))>>>0;return (h%1679616).toString(36).toUpperCase().padStart(4,"0");}
 function b64e(str){return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
@@ -292,7 +343,7 @@ const foam=mesh(new THREE.CylinderGeometry(74,74,.1,64),0xe8fbff,0,-.42,0,false)
 const sand=mesh(new THREE.CylinderGeometry(70,74,3,64),0xf3d98b,0,-1.5,0,false);scene.add(sand);
 const grassGeo=new THREE.CylinderGeometry(56,57,.4,64);
 const grass=mesh(grassGeo,0x46a83a,0,.1,0,false);scene.add(grass);
-function groundY(x,z){if(Math.abs(z)<4.6&&Math.abs(x)<2.6)return .68;const r=Math.hypot(x,z);if(r<55)return .3;if(r>58)return 0;return .3*(58-r)/3;}
+function groundY(x,z){if(Math.abs(z)<4.6&&Math.abs(x)<2.6)return .68;if(Math.abs(x+40)<2.2&&Math.abs(z+26)<3)return .72;const r=Math.hypot(x,z);if(r<55)return .3;if(r>58)return 0;return .3*(58-r)/3;}
 // Fluss
 const river=mesh(new THREE.BoxGeometry(160,.12,7),0x2ec4f0,0,.3,0,false);scene.add(river);
 const riverEdgeN=mesh(new THREE.BoxGeometry(160,.14,.6),0xbfeeff,0,.31,-3.6,false);scene.add(riverEdgeN);
@@ -322,7 +373,7 @@ function tree(x,z,s=1){const g=new THREE.Group();g.add(mesh(new THREE.CylinderGe
  g.position.set(x,groundY(x,z),z);scene.add(g);obst(x,z,1.3*s);}
 function rock(x,z,s=1){const r=mesh(new THREE.DodecahedronGeometry(s,0),0x9aa5b1,x,groundY(x,z)+s*.4,z);r.rotation.set(Math.random(),Math.random(),Math.random());r.scale.y=.7;scene.add(r);obst(x,z,s*.9);}
 [[20,44],[-24,46],[30,36],[-36,40],[40,20],[-46,24],[50,-4],[-52,8],[26,54],[-8,58],[-14,61]].forEach(p=>palm(p[0],p[1],.9+Math.random()*.3));
-[[-30,14],[-38,-12],[34,-8],[28,12],[-26,-44],[30,-42],[-44,-26],[44,-38],[-8,-34],[22,-24],[-34,30],[36,28]].forEach(p=>tree(p[0],p[1],.9+Math.random()*.4));
+[[-30,14],[-38,-12],[34,-8],[28,12],[26,-40],[44,-38],[-8,-34],[22,-24],[-34,30],[36,28],[-33,-7],[-44,-5],[-52,-17],[-31,-21],[-45,-15],[-50,-24.5]].forEach(p=>tree(p[0],p[1],.9+Math.random()*.4));
 [[-4,30],[22,30],[-28,52],[36,48],[-48,-6],[10,14],[-18,8]].forEach(p=>rock(p[0],p[1],.7+Math.random()*.8));
 // Grasbüschel & Blumen
 {const tg=new THREE.ConeGeometry(.25,.8,4),fg=new THREE.SphereGeometry(.22,6,5);for(let i=0;i<260;i++){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*53;const x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(z)<5)continue;
@@ -368,55 +419,246 @@ const snackLamp=mesh(new THREE.SphereGeometry(.22,10,8),0xff2d2d,.75,3.05,.75);s
 snack.add(mesh(new THREE.BoxGeometry(1.4,.35,.12),0x222222,-.25,.6,.72));
 // Kisten mit den Anleitungsfetzen im Dorf (Mission 2)
 const CRATES=[[-9,-25,.5],[8,-26,-.3],[25,-18,.9]].map(([x,z,r])=>makeChest(x,z,r,.8,0x6d8b3a,0x86a84a));
-// Leuchtturm
+// Leuchtturm (Mission 3)
+const LIGHT={x:44,z:-22};
 const lh=new THREE.Group();for(let i=0;i<5;i++)lh.add(mesh(new THREE.CylinderGeometry(2.4-i*.25,2.6-i*.25,2.4,16),i%2?0xffffff:0xe63946,0,1.2+i*2.4,0));
-lh.add(mesh(new THREE.CylinderGeometry(1.4,1.4,1.6,12),0xfff3a0,0,13,0));lh.add(mesh(new THREE.ConeGeometry(1.8,1.6,12),0x1d3557,0,14.6,0));
-lh.position.set(44,.3,-22);scene.add(lh);obst(44,-22,3);
-// Berg
-const mtn=new THREE.Group();mtn.add(mesh(new THREE.ConeGeometry(15,20,7),0x7d8b99,0,10,0));const snow=mesh(new THREE.ConeGeometry(5.3,7,7),0xffffff,0,16.6,0);mtn.add(snow);
-mtn.add(mesh(new THREE.BoxGeometry(3,3,1),0x4a5560,0,1.5,12.5));mtn.position.set(0,.3,-46);scene.add(mtn);obst(0,-46,14.5);
-// Ballon auf dem Gipfel
-const balloon=new THREE.Group();balloon.add(mesh(new THREE.SphereGeometry(2.4,14,12),0xff595e,0,4.5,0));balloon.add(mesh(new THREE.BoxGeometry(1.4,1,1.4),0x8b5e34,0,1,0));balloon.position.set(0,20,-46);scene.add(balloon);
+const lhLamp=mesh(new THREE.CylinderGeometry(1.4,1.4,1.6,12),0xfff3a0,0,13,0);lh.add(lhLamp);lh.add(mesh(new THREE.ConeGeometry(1.8,1.6,12),0x1d3557,0,14.6,0));
+const lhBeam=new THREE.Mesh(new THREE.ConeGeometry(2.2,16,16,1,true),new THREE.MeshBasicMaterial({color:0xfff6a0,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}));
+lhBeam.rotation.z=Math.PI/2;lhBeam.position.set(8,13,0);const lhBeamPivot=new THREE.Group();lhBeamPivot.add(lhBeam);lh.add(lhBeamPivot);
+lh.add(mesh(new THREE.BoxGeometry(1.6,2.2,.3),0x5a3a1e,-2.4,1.4,0).rotateY(Math.PI/2));
+lh.position.set(LIGHT.x,.3,LIGHT.z);scene.add(lh);obst(LIGHT.x,LIGHT.z,3);
+const lhPanel=mesh(new THREE.BoxGeometry(.8,1.2,.5),0x1d3557,LIGHT.x-3.4,1.1,LIGHT.z+1.5);scene.add(lhPanel);
+// Berg mit Bunker (Mission 6) und Gipfel mit Heißluftballon (Mission 7)
+const MTN={x:0,z:-46},TOPY=18.3,TOP_R=5.2;
+const mtn=new THREE.Group();mtn.add(mesh(new THREE.CylinderGeometry(6.4,15,18,9),0x7d8b99,0,9,0));
+mtn.add(mesh(new THREE.CylinderGeometry(6.5,8.6,3.2,9),0xffffff,0,16.4,0));mtn.add(mesh(new THREE.CylinderGeometry(6.2,6.2,.25,18),0xeaf4ff,0,18.05,0,false));
+mtn.position.set(MTN.x,.3,MTN.z);scene.add(mtn);obst(MTN.x,MTN.z,14.5);
+const BUNKER={x:-14.6,z:-46};
+const bunker=new THREE.Group();bunker.add(mesh(new THREE.BoxGeometry(2.6,4,5),0x4a5560,0,2,0));
+const bunkerDoor=mesh(new THREE.BoxGeometry(.3,3,2.6),0x8a96a3,-1.35,1.6,0);bunker.add(bunkerDoor);
+const bunkerPad=mesh(new THREE.BoxGeometry(.2,.8,.6),0x1d3557,-1.4,2,-2);bunker.add(bunkerPad);
+const bunkerLamp=mesh(new THREE.SphereGeometry(.2,8,6),0xff2d2d,-1.5,2.6,-2);bunker.add(bunkerLamp);
+bunker.position.set(BUNKER.x,.3,BUNKER.z);scene.add(bunker);
+// Gipfel: Ballon, Aufzug
+const balloon=new THREE.Group();
+const envelope=new THREE.Group();envelope.add(mesh(new THREE.SphereGeometry(2.6,16,12),0xff595e,0,5.6,0));
+for(let i=0;i<6;i++){const st=mesh(new THREE.SphereGeometry(2.62,16,12,i*Math.PI/3,Math.PI/9),0xffd23f,0,5.6,0);envelope.add(st);}
+envelope.add(mesh(new THREE.CylinderGeometry(.9,1.6,1.4,12),0xff595e,0,2.7,0));balloon.add(envelope);
+for(const [sx,sz] of [[-.6,-.6],[.6,-.6],[-.6,.6],[.6,.6]])balloon.add(mesh(new THREE.CylinderGeometry(.04,.04,1.6,4),0x5a3a1e,sx,1.7,sz));
+balloon.add(mesh(new THREE.BoxGeometry(1.5,1,1.5),0x8b5e34,0,.5,0));
+const flame=mesh(new THREE.ConeGeometry(.3,.9,8),0xff9f1c,0,1.6,0,false);flame.material=new THREE.MeshBasicMaterial({color:0xff9f1c});balloon.add(flame);
+const BALLOON={x:1.5,z:-48.8};balloon.position.set(BALLOON.x,TOPY,BALLOON.z);scene.add(balloon);
+const LIFT_TOP={x:-3.4,z:-47.6};
+const liftTop=new THREE.Group();liftTop.add(mesh(new THREE.BoxGeometry(1.8,2.6,1.8),0x4a5560,0,1.3,0));liftTop.add(mesh(new THREE.BoxGeometry(.1,2,1.2),0x8a96a3,.95,1.1,0));
+liftTop.position.set(LIFT_TOP.x,TOPY,LIFT_TOP.z);liftTop.rotation.y=-.5;scene.add(liftTop);
+// Hindernisse auf dem Gipfel (getrennt von denen am Boden)
+const TOP_OBST=[{x:BALLOON.x,z:BALLOON.z,r:1.1},{x:LIFT_TOP.x,z:LIFT_TOP.z,r:1.2}];
 // Wolken
 const clouds=[];for(let i=0;i<14;i++){const g=new THREE.Group();for(let j=0;j<4;j++){const s=mesh(new THREE.SphereGeometry(3+Math.random()*2,10,8),0xffffff,j*3.5,Math.random()*1.5,Math.random()*2,false);g.add(s);}g.position.set(Math.random()*300-150,38+Math.random()*12,Math.random()*300-150);scene.add(g);clouds.push(g);}
+
+
+/* ---------- Zonen: Zäune mit Toren ---------- */
+// Ein Zaun von (x1,z1) nach (x2,z2). Lücke „gate“ (Mitte gx,gz) mit rot-weißer Schranke, die verschwindet, wenn die Zone frei ist.
+const GATES={};
+function fence(x1,z1,x2,z2,gateId,gx,gz){
+  const len=Math.hypot(x2-x1,z2-z1),n=Math.ceil(len/1.7);const ang=Math.atan2(x2-x1,z2-z1);
+  for(let i=0;i<=n;i++){const x=x1+(x2-x1)*i/n,z=z1+(z2-z1)*i/n;if(gateId&&Math.hypot(x-gx,z-gz)<2.3)continue;
+    scene.add(mesh(new THREE.BoxGeometry(.3,1.5,.3),0x8b5e34,x,groundY(x,z)+.75,z));obst(x,z,.45);
+    if(i<n){const x3=x1+(x2-x1)*(i+.5)/n,z3=z1+(z2-z1)*(i+.5)/n;if(gateId&&Math.hypot(x3-gx,z3-gz)<2.3)continue;
+      for(const y of[.6,1.15]){const r=mesh(new THREE.BoxGeometry(.12,.16,len/n),0xa0703f,x3,groundY(x3,z3)+y,z3);r.rotation.y=ang;scene.add(r);}}}
+  if(gateId){const g=new THREE.Group();for(let i=0;i<4;i++){const b=mesh(new THREE.BoxGeometry(.25,.45,1),i%2?0xffffff:0xe63946,0,1.3,-1.5+i);g.add(b);}
+    g.add(mesh(new THREE.CylinderGeometry(.18,.18,1.8,8),0x555555,0,.9,-2.1));g.add(mesh(new THREE.CylinderGeometry(.18,.18,1.8,8),0x555555,0,.9,2.1));
+    g.position.set(gx,groundY(gx,gz),gz);g.rotation.y=ang;scene.add(g);GATES[gateId]={x:gx,z:gz,g};}
+}
+fence(30,-4.4,30,-47,"leuchtturm",30,-14);          // Dorf | Leuchtturm
+fence(-28,-4.4,-28,-23.4,"wald",-28,-14);           // Dorf | Wald
+fence(-28,-28.6,-28,-51.5,"berg",-28,-46);          // Hafen | Berg
+fence(-28,-40,-13.6,-40);                           // Dorf | Berg (ohne Tor)
+
+/* ---------- Wald: Kanal mit Zugbrücke (Mission 4) ---------- */
+const CANAL_Z=-26,BRIDGE4={x:-40,z:-26};
+scene.add(mesh(new THREE.BoxGeometry(44,.14,5),0x2ec4f0,-50,.31,CANAL_Z,false));
+for(const dz of[-2.7,2.7])scene.add(mesh(new THREE.BoxGeometry(44,.16,.5),0xbfeeff,-50,.32,CANAL_Z+dz,false));
+const dbridge=new THREE.Group();   // Klappe: Drehpunkt an der Wald-Seite
+const dDeck=new THREE.Group();dDeck.add(mesh(new THREE.BoxGeometry(4.2,.3,6),0xa86b3c,0,0,-3));
+for(let i=0;i<5;i++)dDeck.add(mesh(new THREE.BoxGeometry(4.4,.1,.4),0x8a5428,0,.18,-.6-i*1.2));
+dbridge.add(dDeck);dbridge.position.set(BRIDGE4.x,.55,CANAL_Z+3);scene.add(dbridge);
+const dbTowers=[];for(const sx of[-2.8,2.8]){const t=mesh(new THREE.BoxGeometry(.8,3.4,.8),0x6b7b8c,BRIDGE4.x+sx,1.7,CANAL_Z+3.4);scene.add(t);obst(BRIDGE4.x+sx,CANAL_Z+3.4,.6);dbTowers.push(t);}
+const dbLamp=mesh(new THREE.SphereGeometry(.3,8,6),0xff2d2d,BRIDGE4.x+2.8,3.6,CANAL_Z+3.4);scene.add(dbLamp);
+const dbPanel=mesh(new THREE.BoxGeometry(.8,1.2,.5),0x1d3557,BRIDGE4.x+4.4,.9,CANAL_Z+4.4);scene.add(dbPanel);obst(BRIDGE4.x+4.4,CANAL_Z+4.4,.5);
+
+/* ---------- Hafen: Kran und Schiff (Mission 5) ---------- */
+const CRANE={x:-37,z:-36};
+const crane=new THREE.Group();crane.add(mesh(new THREE.BoxGeometry(1.4,9,1.4),0xffb703,0,4.5,0));crane.add(mesh(new THREE.BoxGeometry(3,1,3),0x555555,0,.5,0));
+const craneArm=new THREE.Group();craneArm.add(mesh(new THREE.BoxGeometry(1,.8,9),0xffb703,0,0,-3));craneArm.add(mesh(new THREE.BoxGeometry(1.6,1.6,1.6),0x3a86ff,0,.6,1.4));
+const craneHook=new THREE.Group();craneHook.add(mesh(new THREE.CylinderGeometry(.04,.04,4,4),0x222222,0,-2,0));
+const craneBox=mesh(new THREE.BoxGeometry(1.4,1.1,1.4),0x8338ec,0,-4.6,0);craneHook.add(craneBox);craneHook.position.set(0,0,-6.6);craneArm.add(craneHook);
+craneArm.position.y=9.2;crane.add(craneArm);crane.position.set(CRANE.x,.3,CRANE.z);scene.add(crane);obst(CRANE.x,CRANE.z,1.8);
+const cranePanel=mesh(new THREE.BoxGeometry(.8,1.2,.5),0x1d3557,CRANE.x+2.6,.9,CRANE.z+2.2);scene.add(cranePanel);obst(CRANE.x+2.6,CRANE.z+2.2,.5);
+const pier=mesh(new THREE.BoxGeometry(5,.4,16),0xa86b3c,-45,.1,-45,false);pier.rotation.y=Math.PI/4;scene.add(pier);
+const ship=new THREE.Group();ship.add(mesh(new THREE.BoxGeometry(4,1.8,10),0x1d4ed8,0,.6,0));ship.add(mesh(new THREE.BoxGeometry(3.6,.3,9.6),0xf3d98b,0,1.55,0));
+ship.add(mesh(new THREE.BoxGeometry(2.4,2,2.4),0xffffff,0,2.6,3));ship.position.set(-52,-.2,-38);ship.rotation.y=Math.PI/4;scene.add(ship);
+for(const [x,z,c] of [[-31,-29,0x06d6a0],[-32.2,-29.6,0xef476f],[-33,-31.5,0xffd23f]])scene.add(mesh(new THREE.BoxGeometry(1.1,1.1,1.1),c,x,.85,z));obst(-32,-30,1.6);
+
+/* ---------- Kisten der Missionen 3–7 ---------- */
+const MCHESTS={
+  l1:makeChest(35,-16,.4,.8,0x3a86ff,0x5fa0ff), l2:makeChest(40,-36,-.6,.8,0x3a86ff,0x5fa0ff),       // Leuchtturm
+  w1:makeChest(-36,-18,.3,.8,0x6d8b3a,0x86a84a), w2:makeChest(-50,-10,-.8,.8,0x6d8b3a,0x86a84a),     // Wald
+  h1:makeChest(-31.5,-33,0,.8,0x5a6b7a,0x7a8b9a), h2:makeChest(-46,-31,.9,.8,0x5a6b7a,0x7a8b9a),     // Hafen
+  b1:makeChest(-19,-43,.2,.8,0x7a5cff,0x9b85ff), b2:makeChest(-21,-51,-.4,.8,0x7a5cff,0x9b85ff),     // Berg
+  g1:makeChest(2.8,-43.6,-.5,.7,0xff7a1a,0xff9f4a)                                                  // Gipfel
+};
+// Gipfel-Kiste steht oben auf dem Berg (nicht am Boden)
+MCHESTS.g1.g.position.y=TOPY;OBST.pop();TOP_OBST.push({x:2.8,z:-43.6,r:1});MCHESTS.g1.top=1;
 /* ===== 04-figuren.js ===== */
-// Figuren
+// Figuren (detaillierter Comic-Look): Beine, Schuhe, Körper mit Kragen und Gürtel, Arme mit Händen,
+// Kopf mit Haaren, Ohren, Nase, Augenbrauen. Spielfigur mit Rucksack, Tilda mit Latzhose und Werkzeuggürtel.
+const HAIR=[0x3b2414,0xe0b04a,0x111111,0xb5481d];
 function makeChar(fig,col,npc){
   const c=npc?{a:0x1d4ed8,b:0xffd23f}:COLS[col];
   const skin=npc?0xc68642:[0xf1c27d,0xe0ac69,0x8d5524,0xffdbac][fig];
+  const hair=npc?0x5a2d0c:HAIR[fig];
+  const pants=npc?0x1d4ed8:0x24324d;
   const g=new THREE.Group();const parts={};
-  parts.legL=new THREE.Group();parts.legL.add(mesh(new THREE.BoxGeometry(.42,1.1,.45),0x24324d,0,-.55,0));parts.legL.add(mesh(new THREE.BoxGeometry(.5,.3,.7),0x222222,0,-1.1,.1));parts.legL.position.set(-.28,1.15,0);
-  parts.legR=parts.legL.clone();parts.legR.position.x=.28;g.add(parts.legL,parts.legR);
-  g.add(mesh(new THREE.CapsuleGeometry(.62,.8,4,10),c.a,0,1.85,0));
-  g.add(mesh(new THREE.BoxGeometry(1.1,.25,.75),c.b,0,1.4,0));
-  parts.armL=new THREE.Group();parts.armL.add(mesh(new THREE.CapsuleGeometry(.18,.7,3,6),c.a,0,-.45,0));parts.armL.add(mesh(new THREE.SphereGeometry(.2,8,6),skin,0,-.95,0));parts.armL.position.set(-.82,2.3,0);
+  // Beine mit Schuhen
+  parts.legL=new THREE.Group();
+  parts.legL.add(mesh(new THREE.CapsuleGeometry(.22,.75,4,8),pants,0,-.5,0));
+  parts.legL.add(mesh(new THREE.BoxGeometry(.48,.26,.72),npc?0x5a3a1e:c.b,0,-1.06,.1));
+  parts.legL.add(mesh(new THREE.BoxGeometry(.52,.1,.76),0xffffff,0,-1.2,.1));
+  parts.legL.position.set(-.27,1.25,0);
+  parts.legR=parts.legL.clone();parts.legR.position.x=.27;g.add(parts.legL,parts.legR);
+  // Körper
+  g.add(mesh(new THREE.CapsuleGeometry(.6,.75,4,12),c.a,0,1.95,0));
+  const collar=mesh(new THREE.TorusGeometry(.36,.09,6,16),c.b,0,2.62,0);collar.rotation.x=Math.PI/2;g.add(collar);
+  g.add(mesh(new THREE.CylinderGeometry(.62,.62,.18,16),0x3a2a1a,0,1.42,0));
+  g.add(mesh(new THREE.BoxGeometry(.26,.2,.08),0xffd23f,0,1.42,.62));
+  g.add(mesh(new THREE.CylinderGeometry(.18,.2,.25,10),skin,0,2.72,0));
+  // Arme
+  parts.armL=new THREE.Group();
+  parts.armL.add(mesh(new THREE.CapsuleGeometry(.19,.42,3,8),c.a,0,-.25,0));
+  parts.armL.add(mesh(new THREE.CapsuleGeometry(.15,.38,3,8),npc?c.a:skin,0,-.72,0));
+  parts.armL.add(mesh(new THREE.SphereGeometry(.2,10,8),npc?0xffd23f:skin,0,-1.03,0));
+  parts.armL.position.set(-.82,2.42,0);
   parts.armR=parts.armL.clone();parts.armR.position.x=.82;g.add(parts.armL,parts.armR);
-  const head=new THREE.Group();head.add(mesh(new THREE.SphereGeometry(.62,16,12),skin,0,0,0));
-  for(const sx of[-.22,.22]){head.add(mesh(new THREE.SphereGeometry(.11,8,6),0xffffff,sx,.06,.54));head.add(mesh(new THREE.SphereGeometry(.06,8,6),0x111111,sx,.06,.63));}
-  const smile=mesh(new THREE.TorusGeometry(.17,.035,6,12,Math.PI),0x7a2e1e,0,-.18,.56);smile.rotation.z=Math.PI;head.add(smile);
-  head.position.y=3.05;g.add(head);
-  if(npc){ // Tilda: Bauhelm + Zöpfe + Schraubenschlüssel
-    const h=mesh(new THREE.SphereGeometry(.68,14,10,0,Math.PI*2,0,Math.PI/2),0xffd23f,0,.12,0);head.add(h);head.add(mesh(new THREE.CylinderGeometry(.82,.82,.08,16),0xffd23f,0,.14,.05));
-    for(const sx of[-.6,.6])head.add(mesh(new THREE.SphereGeometry(.22,8,6),0x5a2d0c,sx,-.3,-.2));
-    const w=mesh(new THREE.BoxGeometry(.14,.9,.14),0xb0b8c4,0,-1.2,.25);w.rotation.x=.6;parts.armR.add(w);
-  }else if(fig===0){head.add(mesh(new THREE.CylinderGeometry(.62,.66,.35,16),0xffffff,0,.42,0));head.add(mesh(new THREE.CylinderGeometry(.5,.5,.06,16),0x1d3557,0,.28,.35));head.add(mesh(new THREE.BoxGeometry(.3,.15,.05),0xffd23f,0,.45,.62));}
-  else if(fig===1){head.add(mesh(new THREE.CylinderGeometry(1.05,1.05,.06,18),0xd4a373,0,.38,0));head.add(mesh(new THREE.CylinderGeometry(.5,.6,.4,14),0xd4a373,0,.6,0));head.add(mesh(new THREE.SphereGeometry(.28,8,6),0x7b3f00,0,.1,-.68));}
-  else if(fig===2){const band=mesh(new THREE.TorusGeometry(.62,.06,6,20),0x222222,0,.22,0);band.rotation.x=Math.PI/2;head.add(band);for(const sx of[-.22,.22]){const gl=mesh(new THREE.CylinderGeometry(.18,.18,.12,12),0x5fd3ff,sx,.12,.6);gl.rotation.x=Math.PI/2;head.add(gl);}head.add(mesh(new THREE.CylinderGeometry(.06,.06,.9,6),c.b,.5,.4,.3));}
-  else {head.add(mesh(new THREE.SphereGeometry(.68,14,10,0,Math.PI*2,0,Math.PI/2),c.b,0,.1,0));const l=mesh(new THREE.CylinderGeometry(.14,.14,.15,10),0xfff3a0,0,.45,.6);l.rotation.x=Math.PI/2;head.add(l);}
+  // Kopf
+  const head=new THREE.Group();head.add(mesh(new THREE.SphereGeometry(.62,18,14),skin,0,0,0));
+  for(const sx of[-.6,.6])head.add(mesh(new THREE.SphereGeometry(.14,8,6),skin,sx,-.02,0));
+  for(const sx of[-.22,.22]){head.add(mesh(new THREE.SphereGeometry(.12,10,8),0xffffff,sx,.06,.52));head.add(mesh(new THREE.SphereGeometry(.07,8,6),0x2a1a0e,sx,.06,.62));
+    head.add(mesh(new THREE.SphereGeometry(.025,6,4),0xffffff,sx+.025,.09,.68,false));
+    const br=mesh(new THREE.BoxGeometry(.2,.05,.05),hair,sx,.24,.57);br.rotation.z=sx>0?-.15:.15;head.add(br);
+    const ch=mesh(new THREE.SphereGeometry(.09,8,6),0xff8fa3,sx*1.55,-.14,.5,false);ch.scale.z=.4;head.add(ch);}
+  head.add(mesh(new THREE.SphereGeometry(.08,8,6),skin,0,-.05,.62));
+  const smile=mesh(new THREE.TorusGeometry(.15,.035,6,12,Math.PI),0x7a2e1e,0,-.2,.55);smile.rotation.z=Math.PI;head.add(smile);
+  // Haare (Hinterkopf)
+  head.add(mesh(new THREE.SphereGeometry(.665,16,12,Math.PI,Math.PI,Math.PI*.16,Math.PI*.56),hair,0,0,-.02));
+  head.position.y=3.2;g.add(head);
+  if(npc){ // Tilda: Bauhelm, Zöpfe, Latzhose, Werkzeuggürtel, Schraubenschlüssel
+    const h=mesh(new THREE.SphereGeometry(.7,16,10,0,Math.PI*2,0,Math.PI/2),0xffd23f,0,.12,0);head.add(h);head.add(mesh(new THREE.CylinderGeometry(.84,.84,.08,18),0xffd23f,0,.14,.06));
+    head.add(mesh(new THREE.BoxGeometry(.12,.28,.7),0xf4b400,0,.55,0));
+    for(const sx of[-.62,.62]){head.add(mesh(new THREE.SphereGeometry(.2,8,6),hair,sx,-.3,-.25));head.add(mesh(new THREE.SphereGeometry(.15,8,6),hair,sx*1.05,-.6,-.28));head.add(mesh(new THREE.SphereGeometry(.07,6,4),0xe63946,sx,-.45,-.27));}
+    g.add(mesh(new THREE.BoxGeometry(.8,.7,.15),0x3a6fd8,0,2.05,.55));
+    for(const sx of[-.28,.28]){const st=mesh(new THREE.BoxGeometry(.14,.75,.1),0x3a6fd8,sx,2.4,.5);st.rotation.x=-.25;g.add(st);g.add(mesh(new THREE.SphereGeometry(.06,6,4),0xffd23f,sx,2.25,.62));}
+    g.add(mesh(new THREE.TorusGeometry(.66,.08,6,20),0x8b5e34,0,1.45,0).rotateX(Math.PI/2));
+    for(const [x,z] of [[-.5,.4],[.5,.4],[0,-.6]])g.add(mesh(new THREE.BoxGeometry(.28,.32,.18),0x6b4423,x,1.35,z));
+    g.add(mesh(new THREE.BoxGeometry(.06,.4,.06),0xb0b8c4,.5,1.65,.45));
+    const w=mesh(new THREE.BoxGeometry(.14,.9,.14),0xb0b8c4,0,-1.3,.25);w.rotation.x=.6;parts.armR.add(w);
+    w.add(mesh(new THREE.TorusGeometry(.14,.05,6,10,Math.PI*1.4),0xb0b8c4,0,-.5,0));
+  }else{
+    // Rucksack
+    const bag=new THREE.Group();bag.add(mesh(new THREE.BoxGeometry(.95,1.05,.5),c.b,0,0,0));
+    bag.add(mesh(new THREE.BoxGeometry(.97,.35,.54),0x3a2a1a,0,.4,0));bag.add(mesh(new THREE.BoxGeometry(.6,.4,.18),c.b,0,-.22,-.32));
+    bag.add(mesh(new THREE.BoxGeometry(.14,.14,.06),0xffd23f,0,.3,-.29));
+    bag.position.set(0,2.05,-.68);g.add(bag);parts.bag=bag;
+    for(const sx of[-.32,.32]){const st=mesh(new THREE.BoxGeometry(.12,.9,.08),0x3a2a1a,sx,2.1,.58);st.rotation.x=-.18;g.add(st);}
+    if(fig===0){head.add(mesh(new THREE.CylinderGeometry(.64,.68,.38,18),0xffffff,0,.44,0));head.add(mesh(new THREE.CylinderGeometry(.55,.55,.06,18),0x1d3557,0,.3,.38));head.add(mesh(new THREE.BoxGeometry(.3,.16,.05),0xffd23f,0,.48,.64));
+      const beard=mesh(new THREE.SphereGeometry(.3,10,8),hair,0,-.42,.38);beard.scale.set(1.3,.6,.6);head.add(beard);}
+    else if(fig===1){head.add(mesh(new THREE.CylinderGeometry(1.08,1.08,.07,20),0xd4a373,0,.4,0));head.add(mesh(new THREE.CylinderGeometry(.52,.62,.42,16),0xd4a373,0,.62,0));head.add(mesh(new THREE.CylinderGeometry(.63,.63,.1,16),0x7b3f00,0,.5,0));
+      const tail=mesh(new THREE.CapsuleGeometry(.14,.5,3,8),hair,0,-.35,-.62);tail.rotation.x=.4;head.add(tail);}
+    else if(fig===2){const band=mesh(new THREE.TorusGeometry(.63,.06,6,22),0x222222,0,.22,0);band.rotation.x=Math.PI/2;head.add(band);
+      for(const sx of[-.22,.22]){const gl=mesh(new THREE.CylinderGeometry(.19,.19,.12,14),0x5fd3ff,sx,.12,.6);gl.rotation.x=Math.PI/2;head.add(gl);}
+      head.add(mesh(new THREE.CylinderGeometry(.06,.06,.9,6),c.b,.5,.4,.3));head.add(mesh(new THREE.SphereGeometry(.45,12,8,0,Math.PI*2,0,Math.PI/2.4),hair,0,.38,-.05));}
+    else {head.add(mesh(new THREE.SphereGeometry(.7,16,10,0,Math.PI*2,0,Math.PI/2),c.b,0,.1,0));const l=mesh(new THREE.CylinderGeometry(.15,.15,.16,12),0xfff3a0,0,.46,.6);l.rotation.x=Math.PI/2;head.add(l);
+      for(const sx of[-.5,.5])head.add(mesh(new THREE.SphereGeometry(.18,8,6),hair,sx,-.25,-.35));}
+  }
   g.userData=parts;return g;
 }
 let player=null;
 function buildPlayer(){if(player)scene.remove(player);player=makeChar(S?S.fig:0,S?S.col:0);scene.add(player);}
-const tilda=makeChar(0,0,true);const TILDA={x:-5,z:27};tilda.position.set(TILDA.x,groundY(TILDA.x,TILDA.z),TILDA.z);tilda.rotation.y=.5;scene.add(tilda);obst(TILDA.x,TILDA.z,1);
+const tilda=makeChar(0,0,true);const TILDA={x:-5,z:27,top:0};tilda.position.set(TILDA.x,groundY(TILDA.x,TILDA.z),TILDA.z);tilda.rotation.y=.5;scene.add(tilda);obst(TILDA.x,TILDA.z,1);
 const tildaObst=OBST[OBST.length-1];
-// Tilda steht am Strand und geht ins Dorf, sobald der Weg dorthin frei ist
-const TILDA_SPOTS={strand:{x:-5,z:27,ry:.5},dorf:{x:4.5,z:-10.5,ry:-.6}};
-function placeTilda(){const sp=(S&&S.f.m1done&&un("m2"))?TILDA_SPOTS.dorf:TILDA_SPOTS.strand;if(TILDA.x===sp.x&&TILDA.z===sp.z)return;
-  TILDA.x=tildaObst.x=sp.x;TILDA.z=tildaObst.z=sp.z;tilda.position.set(sp.x,groundY(sp.x,sp.z),sp.z);tilda.rotation.y=sp.ry;}
+// Tilda geht immer zur aktuellen Mission (tildaSpot() in 06-story.js)
+function placeTilda(){const sp=tildaSpot();if(TILDA.x===sp.x&&TILDA.z===sp.z)return;
+  TILDA.x=sp.x;TILDA.z=sp.z;TILDA.top=sp.top?1:0;
+  tildaObst.x=sp.top?999:sp.x;tildaObst.z=sp.top?999:sp.z;
+  tilda.position.set(sp.x,sp.top?TOPY:groundY(sp.x,sp.z),sp.z);tilda.rotation.y=sp.ry||0;}
 // Marker
 const marker=new THREE.Group();
 const mk1=mesh(new THREE.BoxGeometry(.5,1.6,.5),0xffd23f,0,1,0,false);const mk2=mesh(new THREE.BoxGeometry(.5,.5,.5),0xffd23f,0,-.3,0,false);
 mk1.material=mk2.material=new THREE.MeshBasicMaterial({color:0xffd23f});marker.add(mk1,mk2);scene.add(marker);
+/* ===== 05-aufheben.js ===== */
+/* =========================================================
+   KISTEN & GEGENSTÄNDE AUFHEBEN
+   Kiste öffnen (E oder anklicken) → Gegenstände schweben über der Kiste →
+   anklicken → sie fliegen in den Rucksack (Inventar).
+   ========================================================= */
+// Kisten: flag = Merker in S.f, wenn die Kiste offen ist · items = was darin liegt · m = Mission
+const CHESTS={
+  werkzeug:{obj:chestObj,flag:"chest",items:["book","wrench"],m:1},
+  d1:{obj:CRATES[0],flag:"k1",items:["fetzen1"],m:2},d2:{obj:CRATES[1],flag:"k2",items:["fetzen2"],m:2},d3:{obj:CRATES[2],flag:"k3",items:["fetzen3"],m:2},
+  l1:{obj:MCHESTS.l1,flag:"kiste_l1",items:["schaltplan"],m:3},l2:{obj:MCHESTS.l2,flag:"kiste_l2",items:["gluehbirne"],m:3},
+  w1:{obj:MCHESTS.w1,flag:"kiste_w1",items:["tabelle4"],m:4},w2:{obj:MCHESTS.w2,flag:"kiste_w2",items:["zahnrad"],m:4},
+  h1:{obj:MCHESTS.h1,flag:"kiste_h1",items:["anleitung5"],m:5},h2:{obj:MCHESTS.h2,flag:"kiste_h2",items:["schraube"],m:5},
+  b1:{obj:MCHESTS.b1,flag:"kiste_b1",items:["plan6a"],m:6},b2:{obj:MCHESTS.b2,flag:"kiste_b2",items:["plan6b"],m:6},
+  g1:{obj:MCHESTS.g1,flag:"kiste_g1",items:["bausteine"],m:7}
+};
+const PART_OF={};for(const id in CHESTS)for(const k of CHESTS[id].items)PART_OF[k]=CHESTS[id].m;
+// Teile einer Mission (ohne Werkzeug)
+const partsOf=n=>Object.values(CHESTS).filter(c=>c.m===n&&n>1).flatMap(c=>c.items);
+const chestsOf=n=>Object.keys(CHESTS).filter(id=>CHESTS[id].m===n);
+// aufgehoben? (auch wenn der Gegenstand nach der Mission wieder aus dem Rucksack verschwunden ist)
+function got(k){return !!(S.f["g_"+k]||S.inv.includes(k)||(PART_OF[k]>1&&S.f["m"+PART_OF[k]+"done"]));}
+const chestOpen=id=>!!S.f[CHESTS[id].flag];
+const isTop=o=>!!(o.top||(o.obj&&o.obj.top));
+
+// Symbol als Bild (für schwebende Gegenstände und den Flug in den Rucksack)
+const ICON_TEX={};
+function iconTex(ic){if(ICON_TEX[ic])return ICON_TEX[ic];const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");
+  g.fillStyle="#fff";g.strokeStyle="#ffb703";g.lineWidth=10;g.beginPath();g.arc(64,64,56,0,Math.PI*2);g.fill();g.stroke();
+  g.font="70px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText(ic,64,70);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return ICON_TEX[ic]=t;}
+const PICKUPS=[];
+for(const id in CHESTS){const ch=CHESTS[id];ch.items.forEach((k,i)=>{
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:iconTex(ITEMS[k].ic)}));sp.scale.set(1.8,1.8,1.8);
+  const off=(i-(ch.items.length-1)/2)*2;const base=ch.obj.g.position;
+  const p={key:k,chest:id,sp,x:base.x+off,z:base.z-.4,y:base.y+3.4};sp.position.set(p.x,p.y,p.z);sp.visible=false;sp.userData.pick=p;scene.add(sp);PICKUPS.push(p);});}
+function updatePickups(t){for(const p of PICKUPS){const v=!!S&&chestOpen(p.chest)&&!got(p.key)&&isTop(CHESTS[p.chest])===!!S.top;p.sp.visible=v;if(v)p.sp.position.y=p.y+Math.sin(t*3+p.x)*.18;}}
+
+// Klicken in die 3D-Welt
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
+function hitAt(e){
+  const r=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mouse,camera);
+  const sps=PICKUPS.filter(p=>p.sp.visible).map(p=>p.sp);let h=ray.intersectObjects(sps,false)[0];if(h)return {pick:h.object.userData.pick};
+  const cs=Object.keys(CHESTS).filter(id=>!chestOpen(id)&&isTop(CHESTS[id])===!!S.top);
+  h=ray.intersectObjects(cs.map(id=>CHESTS[id].obj.g),true)[0];
+  if(h){let o=h.object;while(o&&!cs.find(id=>CHESTS[id].obj.g===o))o=o.parent;if(o)return {chest:cs.find(id=>CHESTS[id].obj.g===o)};}
+  return null;}
+renderer.domElement.addEventListener("pointermove",e=>{if(mode!=="play"||!S){renderer.domElement.style.cursor="";return;}renderer.domElement.style.cursor=hitAt(e)?"pointer":"";});
+renderer.domElement.addEventListener("click",e=>{if(mode!=="play"||!S)return;const h=hitAt(e);if(!h)return;const P=player.position;
+  if(h.pick){if(Math.hypot(P.x-h.pick.x,P.z-h.pick.z)>7)return toast("Geh näher heran, um das aufzuheben.");collect(h.pick);}
+  else if(h.chest){const o=CHESTS[h.chest].obj;if(Math.hypot(P.x-o.x,P.z-o.z)>4)return toast("Geh näher an die Kiste heran.");openChest(h.chest);}});
+
+function collect(p){
+  const k=p.key;S.f["g_"+k]=1;if(!S.inv.includes(k))S.inv.push(k);p.sp.visible=false;
+  flyToBag(ITEMS[k].ic,p.sp.position);toast("🎒 "+ITEMS[k].n+" im Rucksack");autosave();updTask();
+  onCollected(k);}
+// Symbol fliegt vom Gegenstand in der Welt zum Rucksack-Knopf
+function flyToBag(ic,pos){
+  const v=pos.clone().project(camera);const r=renderer.domElement.getBoundingClientRect();
+  const x0=r.left+(v.x+1)/2*r.width,y0=r.top+(1-v.y)/2*r.height;
+  const bag=document.querySelector('[data-open="inv"]').getBoundingClientRect();const x1=bag.left+bag.width/2,y1=bag.top+bag.height/2;
+  const f=document.createElement("div");f.className="flyer";f.textContent=ic;f.style.left=x0+"px";f.style.top=y0+"px";document.body.appendChild(f);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transform=`translate(${x1-x0}px,${y1-y0}px) scale(.5)`;f.style.opacity=".4";}));
+  setTimeout(()=>{f.remove();const b=document.querySelector('[data-open="inv"]');b.classList.remove("bump");void b.offsetWidth;b.classList.add("bump");},850);}
 /* ===== 05-steuerung.js ===== */
 /* =========================================================
    STEUERUNG
@@ -438,24 +680,96 @@ addEventListener("keydown",e=>{
 addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;});
 addEventListener("blur",()=>{for(const k in keys)keys[k]=false;});
 
+// Zonen der Insel. Jede Zone ist erst begehbar, wenn die vorige Mission geschafft und die nächste freigegeben ist.
+function zoneOf(x,z){if(z>3.9)return "strand";if(z>-4.5)return "fluss";if(x>30)return "leuchtturm";if(x<-28)return z>CANAL_Z?"wald":"hafen";if(z<-40&&x<-8)return "berg";return "dorf";}
+const ZONE_MISSION={dorf:2,leuchtturm:3,wald:4,hafen:5,berg:6};
+function missionOpen(n){return n===1||(!!S&&!!S.f["m"+(n-1)+"done"]&&un("m"+n));}
+function zoneOpen(z){const n=ZONE_MISSION[z];return !n||missionOpen(n);}
 function collide(x,z){
+  if(S&&S.top){if(Math.hypot(x-MTN.x,z-MTN.z)>TOP_R)return true;for(const o of TOP_OBST)if(Math.hypot(x-o.x,z-o.z)<o.r+.5)return true;
+    if(TILDA.top&&Math.hypot(x-TILDA.x,z-TILDA.z)<1.4)return true;return false;}
   if(Math.hypot(x,z)>64)return true;
   if(Math.abs(z)<3.9){ if(Math.abs(x)>2.3)return true; }
   if(!barrierOpen()&&z<5.8&&z>-4.5&&Math.abs(x)<3.2)return true;
+  if(!zoneOpen(zoneOf(x,z)))return true;
+  // Kanal im Wald: nur über die heruntergelassene Zugbrücke
+  if(x<-28.2&&Math.abs(z-CANAL_Z)<2.7){if(!(zoneOpen("hafen")&&Math.abs(x-BRIDGE4.x)<1.9))return true;}
   for(const o of OBST){if(Math.hypot(x-o.x,z-o.z)<o.r+.6)return true;}
   return false;}
-const barrierOpen=()=>S&&S.f.m1done&&un("m2");
+const barrierOpen=()=>missionOpen(2);
 /* ===== 06-story.js ===== */
 /* =========================================================
    INTERAKTION & STORY
    ========================================================= */
+/* ---------- Missionen 2–7: Ort, Texte, Teile ----------
+   at: Automat (Marker) · ix,iz: Stelle zum Benutzen · gate: wo man auf die Freigabe wartet · tilda: wo Tilda steht */
+const MDEF={
+ 2:{name:"den Snackautomaten",at:SNACK,h:4.6,ix:SNACK.x,iz:SNACK.z+2.5,gate:{x:0,z:5.2,h:3.4},tilda:{x:4.5,z:-10.5,ry:-.6},
+   lTry:"Snackautomat ausprobieren",lFix:"Snackautomat reparieren",lDone:"Snack kaufen",
+   go:"Geh ins Dorf und probier den Snackautomaten aus.",where:"in den grünen Kisten im Dorf",fix:"Repariere den Snackautomaten.",
+   gateSay:"Die Brücke ins Dorf ist noch gesperrt. Deine Lehrkraft muss Mission 2 freigeben.",
+   intro:["Da bist du ja! Willkommen im Dorf.","Siehst du den roten Snackautomaten? Er spinnt, seit der Sturm vorbei ist.","Probier ihn einfach mal aus!"],
+   done:["Der Snackautomat läuft wieder – super!","Als Nächstes ist das Leuchtturm-Licht dran. Deine Lehrkraft muss Mission 3 freigeben. Frag sie danach!"],
+   tryFn:()=>openSnackTry(),fixFn:()=>openMission2(),doneFn:()=>say("Du",["Münze einwerfen, Taste drücken – ein Snack fällt heraus. Lecker!"])},
+ 3:{name:"das Leuchtturm-Licht",at:LIGHT,h:16,ix:LIGHT.x-3.4,iz:LIGHT.z+3.2,gate:{x:30,z:-14,h:3},tilda:{x:37,z:-21,ry:1.2},
+   lTry:"Leuchtturm-Licht ausprobieren",lFix:"Leuchtturm-Licht reparieren",lDone:"Licht ansehen",
+   go:"Geh zum Leuchtturm und probier das Licht aus.",where:"in den blauen Kisten am Leuchtturm",fix:"Repariere das Leuchtturm-Licht.",
+   gateSay:"Das Tor zum Leuchtturm ist zu. Deine Lehrkraft muss Mission 3 freigeben.",
+   intro:["Hier ist der Leuchtturm. Nachts zeigt sein Licht den Schiffen den Weg.","Aber seit dem Sturm macht das Licht, was es will. Probier den Schaltkasten aus!"],
+   done:["Das Licht leuchtet wieder richtig. Die Schiffe finden den Hafen!","Weiter geht es im Wald bei der Zugbrücke. Deine Lehrkraft muss Mission 4 freigeben."],
+   tryFn:()=>openTry(3),fixFn:()=>openMission3(),doneFn:()=>say("Du",["Das Licht blinkt hell über das Meer. Perfekt!"])},
+ 4:{name:"die Zugbrücke",at:{x:BRIDGE4.x,z:CANAL_Z+1},h:4.4,ix:BRIDGE4.x+4.4,iz:CANAL_Z+6.2,gate:{x:-28,z:-14,h:3},tilda:{x:-34,z:-12,ry:-1},
+   lTry:"Zugbrücke ausprobieren",lFix:"Zugbrücke reparieren",lDone:"Zugbrücke ansehen",
+   go:"Geh in den Wald und probier die Zugbrücke aus.",where:"in den grünen Kisten im Wald",fix:"Repariere die Zugbrücke.",
+   gateSay:"Das Tor zum Wald ist zu. Deine Lehrkraft muss Mission 4 freigeben.",
+   intro:["Das ist die Zugbrücke über den Kanal. Sie geht hoch, wenn ein Schiff durchfahren will.","Gerade fährt sie hoch und runter, wie sie will. Probier die Steuerung aus!"],
+   done:["Die Zugbrücke funktioniert! Hinter dem Kanal liegt der Hafen.","Deine Lehrkraft muss Mission 5 freigeben, dann lassen wir die Brücke für dich herunter."],
+   tryFn:()=>openTry(4),fixFn:()=>openMission4(),doneFn:()=>say("Du",["Die Zugbrücke macht genau, was dein Diagramm sagt."])},
+ 5:{name:"den Hafenkran",at:CRANE,h:11,ix:CRANE.x+2.6,iz:CRANE.z+4,gate:{x:BRIDGE4.x,z:CANAL_Z+4.2,h:3},tilda:{x:-44,z:-34,ry:.6},
+   lTry:"Hafenkran ausprobieren",lFix:"Hafenkran reparieren",lDone:"Kran ansehen",
+   go:"Geh über die Zugbrücke zum Hafen und probier den Kran aus.",where:"in den grauen Kisten am Hafen",fix:"Repariere den Hafenkran.",
+   gateSay:"Die Zugbrücke ist oben. Deine Lehrkraft muss Mission 5 freigeben.",
+   intro:["Der Hafen! Mit dem Kran werden Kisten auf das Schiff geladen.","Probier den Kran aus."],
+   done:["Der Kran lädt wieder Kisten aufs Schiff.","Als Nächstes geht es zum Bunker am Berg. Deine Lehrkraft muss Mission 6 freigeben."],
+   tryFn:()=>openTry(5),fixFn:()=>openMission5(),doneFn:()=>say("Du",["Hoch, schwenken, ablassen – der Kran arbeitet fleißig."])},
+ 6:{name:"das Bunker-Codeschloss",at:BUNKER,h:5.2,ix:BUNKER.x-2.6,iz:BUNKER.z,gate:{x:-28,z:-46,h:3},tilda:{x:-24.5,z:-43.5,ry:1.2},
+   lTry:"Codeschloss ausprobieren",lFix:"Codeschloss knacken",lDone:"Mit dem Aufzug zum Gipfel",
+   go:"Geh zum Bunker am Berg und probier das Codeschloss aus.",where:"in den lila Kisten am Berg",fix:"Finde den Code für das Bunker-Schloss.",
+   gateSay:"Das Tor zum Berg ist zu. Deine Lehrkraft muss Mission 6 freigeben.",
+   intro:["Im Bunker ist ein Aufzug. Er fährt hinauf zum Gipfel – zum Heißluftballon!","Aber die Tür hat ein Codeschloss. Probier es aus."],
+   done:["Die Bunkertür ist offen!","Der Aufzug zum Gipfel ist noch gesperrt. Deine Lehrkraft muss Mission 7 freigeben."],
+   tryFn:()=>openTry(6),fixFn:()=>openMission6(),doneFn:()=>goTop()},
+ 7:{name:"den Heißluftballon",at:BALLOON,top:1,h:TOPY+8.6,ix:BALLOON.x,iz:BALLOON.z+2.2,gate:{x:BUNKER.x,z:BUNKER.z,h:5.2},tilda:{x:-1.6,z:-44.1,ry:2.6,top:1},
+   lTry:"Ballon ausprobieren",lFix:"Ballon-Automat bauen",lDone:"Ballon ansehen",
+   go:"Fahr mit dem Aufzug auf den Gipfel und probier den Ballon aus.",where:"in der orangen Kiste auf dem Gipfel",fix:"Baue den Automaten für den Ballon.",
+   gateSay:"Der Aufzug ist gesperrt. Deine Lehrkraft muss Mission 7 freigeben.",
+   intro:["Da ist er: der Heißluftballon! Er bringt dich nach Hause.","Aber seine Steuerung ist völlig kaputt. Probier sie aus."],
+   done:["Du hast alle Automaten der Insel repariert!"],
+   tryFn:()=>openTry(7),fixFn:()=>openMission7(),doneFn:()=>say("Du",["Der Ballon ist bereit. Was für ein Abenteuer!"])}
+};
+const SAY_M1_DONE=["Super gemacht! Die Tür funktioniert wieder.","Für die nächste Mission muss deine Lehrkraft den Weg ins Dorf freigeben. Melde dich bei ihr!"];
+const seen=n=>!!S.f["m"+n+"seen"];
+const done=n=>!!S.f["m"+n+"done"];
+const partsGot=n=>partsOf(n).filter(got).length;
+// aktuelle Hauptmission (erste noch nicht geschaffte), 8 = alle geschafft
+function curMission(){for(let n=1;n<=7;n++)if(!done(n))return n;return 8;}
+function tildaSpot(){
+  if(!S||!S.f.m1done)return {x:-5,z:27,ry:.5};
+  const n=curMission();if(n>7)return MDEF[7].tilda;
+  if(missionOpen(n))return MDEF[n].tilda;
+  return n===2?{x:-5,z:27,ry:.5}:MDEF[n-1].tilda;}
+
+const sameLevel=o=>(o.top?1:0)===(S.top?1:0);
 const INTER=[
- {get x(){return TILDA.x},get z(){return TILDA.z},r:3.4,l:"Mit Tilda sprechen",a:talkTilda},
- {x:CHEST.x,z:CHEST.z,r:3,l:"Kiste öffnen",ok:()=>!S.f.chest,a:openChest},
+ {get x(){return TILDA.x},get z(){return TILDA.z},get top(){return TILDA.top},r:3.4,l:"Mit Tilda sprechen",a:talkTilda},
+ ...Object.keys(CHESTS).map(id=>({x:CHESTS[id].obj.x,z:CHESTS[id].obj.z,top:isTop(CHESTS[id]),r:id==="werkzeug"?3:2.8,l:"Kiste öffnen",ok:()=>!chestOpen(id),a:()=>openChest(id)})),
  {x:HUT.x,z:HUT.z+4.6,r:3.4,l:()=>S.f.m1done?"Tür benutzen":"Tür untersuchen",a:useDoor},
- {x:0,z:7,r:3.4,l:"Schranke ansehen",ok:()=>!barrierOpen(),a:()=>say("Tilda",[S.f.m1done?"Die Brücke ins Dorf ist noch gesperrt. Deine Lehrkraft muss Mission 2 freigeben.":"Die Brücke ist gesperrt. Repariere zuerst die Tür der Strandhütte!"])},
- {x:SNACK.x,z:SNACK.z+2.5,r:3.4,l:()=>S.f.m2done?"Snack kaufen":S.f.m2seen?"Snackautomat reparieren":"Snackautomat ausprobieren",a:useSnack},
- ...CRATES.map((c,i)=>({x:c.x,z:c.z,r:2.8,l:"Kiste öffnen",ok:()=>!S.f["k"+(i+1)],a:()=>openCrate(i)}))
+ {x:0,z:7,r:3.4,l:"Schranke ansehen",ok:()=>!barrierOpen(),a:()=>say("Tilda",[S.f.m1done?MDEF[2].gateSay:"Die Brücke ist gesperrt. Repariere zuerst die Tür der Strandhütte!"])},
+ ...[3,4,6].map(n=>({x:MDEF[n].gate.x+(n===3?-2.5:2.5),z:MDEF[n].gate.z,r:3,l:"Tor ansehen",ok:()=>!missionOpen(n),a:()=>say("Tilda",[done(n-1)?MDEF[n].gateSay:"Hier kommst du später hin. Repariere zuerst die anderen Automaten."])})),
+ {x:BRIDGE4.x,z:CANAL_Z+4.6,r:2.6,l:"Zugbrücke ansehen",ok:()=>done(4)&&!missionOpen(5),a:()=>say("Tilda",[MDEF[5].gateSay])},
+ ...[2,3,4,5,6,7].map(n=>({x:MDEF[n].ix,z:MDEF[n].iz,top:MDEF[n].top,r:3.2,l:()=>done(n)?MDEF[n].lDone:seen(n)?MDEF[n].lFix:MDEF[n].lTry,ok:()=>n===6&&done(6)?missionOpen(7):(missionOpen(n)||done(n)),a:()=>useAutomat(n)})),
+ {x:BUNKER.x-2.6,z:BUNKER.z,r:3.2,l:"Aufzug ansehen",ok:()=>done(6)&&!missionOpen(7),a:()=>say("Tilda",[MDEF[7].gateSay])},
+ {x:LIFT_TOP.x+1.6,z:LIFT_TOP.z+.6,top:1,r:2.2,l:"Mit dem Aufzug nach unten",a:()=>goDown()}
 ];
 let near=null;
 function lbl(i){return typeof i.l==="function"?i.l():i.l;}
@@ -464,44 +778,53 @@ document.getElementById("prompt").onclick=()=>{if(mode==="play")interact();};
 
 function talkTilda(){
   if(!S.f.intro){S.f.intro=1;say("Tilda",[
-   "Ahoi, "+S.name+"! Ich bin Tilda, die Mechanikerin dieser Insel.",
+   "Ahoi, "+esc(S.name)+"! Ich bin Tilda, die Mechanikerin dieser Insel.",
    "Du bist hier gestrandet. Der Sturm hat dein Boot kaputt gemacht – und alle Automaten der Insel durcheinandergebracht!",
    "Oben auf dem Berg steht ein Heißluftballon. Der bringt dich nach Hause. Aber dafür müssen wir Automat für Automat reparieren.",
    "Zuerst brauchst du Werkzeug. Meine Werkzeugkiste liegt am Strand, rechts neben deinem Boot. Hol sie!"],()=>{updTask();autosave();});return;}
-  if(!S.f.chest)return say("Tilda",["Meine Werkzeugkiste liegt am Strand, rechts neben deinem Boot."]);
+  if(!got("book")||!got("wrench"))return say("Tilda",[S.f.chest?"Klick auf das Handbuch und den Schraubenschlüssel in der Kiste. Dann fliegen sie in deinen Rucksack.":"Meine Werkzeugkiste liegt am Strand, rechts neben deinem Boot."]);
   if(!S.f.m1done)return say("Tilda",["Siehst du die Tür der Strandhütte? Sie geht auf und zu, wie sie will!","Geh hin und untersuche sie. Ich helfe dir bei der Reparatur."]);
-  if(!un("m2"))return say("Tilda",["Super gemacht! Die Tür funktioniert wieder.","Für die nächste Mission muss deine Lehrkraft den Weg ins Dorf freigeben. Melde dich bei ihr!"]);
-  if(!S.f.m2seen)return say("Tilda",["Da bist du ja! Willkommen im Dorf.","Siehst du den roten Snackautomaten? Er spinnt, seit der Sturm vorbei ist.","Probier ihn einfach mal aus!"]);
-  if(!S.f.m2done){const n=fetzenCount();
-    if(n<3)return say("Tilda",["Die Bedienungsanleitung ist in drei Fetzen zerrissen. Sie liegen in den grünen Kisten hier im Dorf.","Du hast schon "+n+" von 3 Fetzen."]);
-    return say("Tilda",["Du hast alle drei Fetzen! Jetzt können wir den Snackautomaten reparieren. Geh zum Automaten."]);}
-  if(!un("m3"))return say("Tilda",["Der Snackautomat läuft wieder – super!","Für die nächste Mission muss deine Lehrkraft das Leuchtturm-Licht freigeben. Frag sie danach!"]);
-  say("Tilda",["Mission 3 ist freigegeben. Sie wird gerade noch gebaut – bald geht es weiter!"]);
+  const n=curMission();
+  if(n>7)return say("Tilda",["Du hast alle Automaten der Insel repariert. Du bist ein echter Profi!","Du kannst die Insel weiter erkunden. Alle Wissenskarten findest du in deinem Handbuch."]);
+  if(!missionOpen(n))return say("Tilda",n===2?SAY_M1_DONE:MDEF[n-1].done);
+  if(!seen(n))return say("Tilda",MDEF[n].intro);
+  const need=partsOf(n).length,have=partsGot(n);
+  if(have<need)return say("Tilda",["Für die Reparatur brauchen wir noch Teile. Sie liegen "+MDEF[n].where+".","Du hast schon "+have+" von "+need+"."]);
+  say("Tilda",["Du hast alle Teile! Jetzt können wir "+MDEF[n].name+" reparieren."]);
 }
-/* ---------- Mission 2: Snackautomat und Kisten im Dorf ---------- */
-const fetzenCount=()=>[1,2,3].filter(i=>S.f["k"+i]).length;
-function useSnack(){
-  if(S.f.m2done)return say("Du",["Münze einwerfen, Taste drücken – ein Snack fällt heraus. Lecker!","Der Automat funktioniert wieder."]);
-  if(!S.f.m2seen)return openSnackTry();
-  if(fetzenCount()<3)return say("Tilda",["Ohne Bedienungsanleitung können wir den Automaten nicht reparieren.","Such die Fetzen in den grünen Kisten im Dorf. Du hast "+fetzenCount()+" von 3."]);
-  openMission2();
+function useAutomat(n){
+  const d=MDEF[n];
+  if(done(n))return d.doneFn();
+  if(!seen(n))return d.tryFn();
+  const need=partsOf(n).length,have=partsGot(n);
+  if(have<need)return say("Tilda",["Ohne die fehlenden Teile können wir nicht reparieren.","Sie liegen "+d.where+". Du hast "+have+" von "+need+"."]);
+  d.fixFn();
 }
-function openCrate(i){
-  if(!S.f.m2seen)return say("Du",["Eine alte grüne Kiste. Vielleicht brauche ich sie später.","Schau dir zuerst den Snackautomaten an."]);
-  S.f["k"+(i+1)]=1;const key="fetzen"+(i+1);if(!S.inv.includes(key))S.inv.push(key);CRATES[i].t=0;
-  const n=fetzenCount();
-  say("Du",["Du hast gefunden: 🧾 einen Fetzen der Bedienungsanleitung!",n<3?"Du hast jetzt "+n+" von 3 Fetzen. Such weiter!":"Das war der letzte Fetzen! Bring alle drei zum Snackautomaten."],()=>{updTask();autosave();toast("🎒 Anleitungsfetzen "+n+"/3");});
+// nach dem Ausprobieren: Teile suchen
+function markSeen(n){S.f["m"+n+"seen"]=1;autosave();ov.classList.add("hidden");ovBox.dataset.lock="";mode="play";updTask();toast("Such die Teile "+MDEF[n].where+"!");}
+function openChest(id){
+  const ch=CHESTS[id];
+  if(ch.m>1&&!seen(ch.m))return say("Du",["Eine verschlossene Kiste. Vielleicht brauche ich sie später.","Schau dir zuerst "+MDEF[ch.m].name+" an."]);
+  S.f[ch.flag]=1;ch.obj.t=0;autosave();updTask();
+  if(id==="werkzeug")return say("Du",["In der Kiste liegen ein Handbuch und ein Schraubenschlüssel.","<b>Klick sie mit der Maus an</b> – dann fliegen sie in deinen Rucksack!"]);
+  toast("Klick auf den Gegenstand, um ihn aufzuheben!");
 }
-function openChest(){
-  S.f.chest=1;S.inv.push("book","wrench");chestObj.t=0;
-  say("Du",["Du hast gefunden: 📒 das Mechaniker-Handbuch und 🔧 einen Schraubenschlüssel!","Im Handbuch sammelst du ab jetzt alle Wissenskarten. Du öffnest es mit H."],()=>{updTask();autosave();toast("🎒 2 neue Gegenstände im Inventar");});
+function onCollected(k){
+  if((k==="book"||k==="wrench")&&got("book")&&got("wrench"))
+    return setTimeout(()=>say("Du",["Super! Das Mechaniker-Handbuch und der Schraubenschlüssel sind in deinem Rucksack.","Im Handbuch sammelst du ab jetzt alle Wissenskarten. Den Rucksack öffnest du mit <b>I</b>, das Handbuch mit <b>H</b>."],updTask),900);
+  const n=PART_OF[k];if(n>1&&partsGot(n)===partsOf(n).length)setTimeout(()=>toast("✅ Alle Teile gefunden! Zurück zu "+MDEF[n].name.replace(/^(den|die|das) /,"")+"."),1200);
 }
 function useDoor(){
   if(S.f.m1done){doorOpen=!doorOpen;return;}
   if(!S.f.intro)return say("Du",["Die Tür geht ständig auf und zu... Vielleicht weiß die Frau mit dem gelben Helm mehr?"]);
-  if(!S.f.chest)return say("Tilda",["Ohne Werkzeug kannst du nichts reparieren. Hol zuerst meine Werkzeugkiste vom Strand!"]);
+  if(!got("wrench"))return say("Tilda",["Ohne Werkzeug kannst du nichts reparieren. Hol zuerst meine Werkzeugkiste vom Strand!"]);
   openMission1();
 }
+// Aufzug zwischen Bunker und Gipfel
+function goTop(){S.top=1;player.position.set(-1.8,TOPY,-46.4);S.x=-1.8;S.z=-46.4;player.rotation.y=Math.PI*.75;S.ry=player.rotation.y;
+  camera.position.set(-1.8,TOPY+9,-33);banner("Gipfel 🏔️",1400);autosave();updTask();}
+function goDown(){S.top=0;player.position.set(-18.5,groundY(-18.5,-46),-46);S.x=-18.5;S.z=-46;player.rotation.y=-Math.PI/2;S.ry=player.rotation.y;
+  camera.position.set(-18.5,10,-33);autosave();updTask();}
 
 /* ---------- Dialog ---------- */
 let dQueue=[],dCb=null,prevMode="play";
@@ -513,18 +836,23 @@ function nextLine(){if(!dQueue.length){document.getElementById("dialog").classLi
 document.getElementById("dialog").onclick=()=>{if(mode==="dialog")nextLine();};
 
 /* ---------- Aufgabe / Marker ---------- */
+function T(o,x,z,h,t,top){return {x,z,h:(top?TOPY:0)+h,t,top:!!top};}
 function currentTarget(){
-  if(!S.f.intro)return{x:TILDA.x,z:TILDA.z,h:5.3,t:"Sprich mit Tilda – der Frau mit dem gelben Helm."};
-  if(!S.f.chest)return{x:CHEST.x,z:CHEST.z,h:2.4,t:"Finde Tildas Werkzeugkiste am Strand."};
-  if(!S.f.m1done)return{x:HUT.x,z:HUT.z+3.6,h:6.2,t:"Mission 1: Repariere die verrückte Tür der Strandhütte."};
-  if(!un("m2"))return{x:0,z:5.2,h:3.4,t:"Mission 1 geschafft! Frag deine Lehrkraft nach der Freigabe für Mission 2."};
-  if(!S.f.m2seen)return{x:SNACK.x,z:SNACK.z,h:4.6,t:"Mission 2: Geh ins Dorf und probier den Snackautomaten aus."};
-  if(!S.f.m2done){
-    const i=CRATES.findIndex((c,j)=>!S.f["k"+(j+1)]);
-    if(i>=0)return{x:CRATES[i].x,z:CRATES[i].z,h:2.2,t:"Mission 2: Finde die Fetzen der Anleitung in den grünen Kisten im Dorf ("+fetzenCount()+"/3)."};
-    return{x:SNACK.x,z:SNACK.z,h:4.6,t:"Mission 2: Repariere den Snackautomaten."};}
-  if(!un("m3"))return{x:TILDA.x,z:TILDA.z,h:5.3,t:"Mission 2 geschafft! Frag deine Lehrkraft nach der Freigabe für Mission 3."};
-  return{x:TILDA.x,z:TILDA.z,h:5.3,t:"Mission 3 ist freigegeben. Sie kommt bald ins Spiel!"};
+  if(!S.f.intro)return T(0,TILDA.x,TILDA.z,5.3,"Sprich mit Tilda – der Frau mit dem gelben Helm.");
+  if(!S.f.chest)return T(0,CHEST.x,CHEST.z,2.4,"Finde Tildas Werkzeugkiste am Strand.");
+  if(!got("book")||!got("wrench"))return T(0,CHEST.x,CHEST.z,4,"Klick auf die Sachen in der Kiste, um sie in deinen Rucksack zu packen.");
+  if(!S.f.m1done)return T(0,HUT.x,HUT.z+3.6,6.2,"Mission 1: Repariere die verrückte Tür der Strandhütte.");
+  const n=curMission();
+  if(n>7)return T(0,TILDA.x,TILDA.z,5.3,"Du hast alle Automaten repariert! Erkunde die Insel weiter.",TILDA.top);
+  const d=MDEF[n];
+  if(!missionOpen(n))return T(0,d.gate.x,d.gate.z,d.gate.h,"Mission "+(n-1)+" geschafft! Frag deine Lehrkraft nach der Freigabe für Mission "+n+".");
+  if(d.top&&!S.top)return T(0,BUNKER.x,BUNKER.z,5.2,"Mission 7: Fahr mit dem Aufzug im Bunker auf den Gipfel.");
+  if(!seen(n))return T(0,d.at.x,d.at.z,d.h-(d.top?TOPY:0),"Mission "+n+": "+d.go,d.top);
+  const need=partsOf(n).length,have=partsGot(n);
+  if(have<need){
+    const id=chestsOf(n).find(id=>!CHESTS[id].items.every(got));const o=CHESTS[id].obj;
+    return T(0,o.x,o.z,chestOpen(id)?4:2.2,chestOpen(id)?"Mission "+n+": Klick auf den Gegenstand über der Kiste, um ihn aufzuheben ("+have+"/"+need+").":"Mission "+n+": Finde die Teile "+d.where+" ("+have+"/"+need+").",d.top);}
+  return T(0,d.at.x,d.at.z,d.h-(d.top?TOPY:0),"Mission "+n+": "+d.fix,d.top);
 }
 function updTask(){document.getElementById("taskTxt").textContent=currentTarget().t;}
 let toastT=null;function toast(t){const e=document.getElementById("toast");e.textContent=t;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,2600);}
@@ -567,6 +895,43 @@ function diagramSVG(o){
     const txt=nm.length>7&&nm.includes(" ")?nm.split(" ").map((t,i,arr)=>`<tspan x="${x}" dy="${i?24:-(arr.length-1)*12}">${t}</tspan>`).join(""):nm;
     s+=`<g class="node" data-node="${k}"><circle cx="${x}" cy="${y}" r="58" fill="${act?'#ffd23f':'#fff'}" stroke="${sel?'#ff6b00':'#1d3557'}" stroke-width="${sel?8:5}" ${sel?'stroke-dasharray="10 6"':''}/><text x="${x}" y="${y+8}" text-anchor="middle" font-size="${nm.length>7?21:24}" font-weight="900" font-style="italic" fill="#1d3557">${txt}</text></g>`;}
   return s+"</svg>";}
+
+
+// Allgemeines Zustandsdiagramm (ab Mission 3): beliebig viele Zustände an festen Positionen.
+// o.nodes: [{k,x,y}] · o.arrows: [{from,to,label,out,bad,bend}] · o.start · o.ends: [k] (Endzustand = Doppelkreis)
+// o.active (gelb) · o.sel (gestrichelt) · o.flash (Index des Pfeils, der orange aufleuchtet) · o.mark: {Index:true} (rot markierte Pfeile)
+const NAME2={aus:"AUS",an:"AN",blinkt:"BLINKT",unten:"UNTEN",oben:"OBEN",gesperrt:"GESPERRT",schiff:"SCHIFF",kunten:"UNTEN",koben:"OBEN",kschiff:"ÜBER SCHIFF",
+  s0:"START",s1:"1 RICHTIG",s2:"2 RICHTIG",s3:"3 RICHTIG",offen6:"OFFEN",boden:"AM BODEN",heizt:"HEIZT",fliegt:"FLIEGT"};
+function diagram2(o){
+  o=Object.assign({nodes:[],arrows:[],start:null,ends:[],active:null,sel:null,flash:null,w:640,h:330,r:46,startMark:false},o);
+  const R=o.r,P={};o.nodes.forEach(n=>P[n.k]=n);
+  const cx=o.nodes.reduce((a,n)=>a+n.x,0)/(o.nodes.length||1),cy=o.nodes.reduce((a,n)=>a+n.y,0)/(o.nodes.length||1);
+  let s=`<svg class="diag d2" viewBox="0 0 ${o.w} ${o.h}"><defs>${[["a2","#1d3557"],["a2r","#e63946"],["a2y","#ff9f1c"]].map(([id,c])=>`<marker id="${id}" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="8" refY="5" orient="auto" viewBox="0 0 10 10"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join("")}</defs><rect class="bg" x="0" y="0" width="${o.w}" height="${o.h}" fill="transparent"/>`;
+  const labels=[];
+  o.arrows.forEach((a,i)=>{const A=P[a.from],B=P[a.to];if(!A||!B)return;
+    const dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,nx=-uy,ny=ux;
+    const rev=o.arrows.some(b=>b.from===a.to&&b.to===a.from);const bend=a.bend!=null?a.bend:(rev?38:0);
+    const mx=(A.x+B.x)/2+nx*bend,my=(A.y+B.y)/2+ny*bend;
+    const d1=Math.hypot(mx-A.x,my-A.y)||1,d2=Math.hypot(mx-B.x,my-B.y)||1;
+    const sx=A.x+(mx-A.x)/d1*R,sy=A.y+(my-A.y)/d1*R,ex=B.x+(mx-B.x)/d2*(R+3),ey=B.y+(my-B.y)/d2*(R+3);
+    const bad=a.bad||(o.mark&&o.mark[i]),fl=o.flash===i;const col=bad?"#e63946":fl?"#ff9f1c":"#1d3557",mk=bad?"a2r":fl?"a2y":"a2";
+    const d=`M${sx.toFixed(1)},${sy.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+    s+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="4.5" marker-end="url(#${mk})"/><path class="hit" data-arrow="${i}" d="${d}" fill="none" stroke="transparent" stroke-width="20"/>`;
+    if(a.label){const lx=.25*sx+.5*mx+.25*ex,ly=.25*sy+.5*my+.25*ey;labels.push({i,lx,ly,a,col,bad});}});
+  if(o.start&&P[o.start]){const n=P[o.start];let vx=n.x-cx,vy=n.y-cy;const l=Math.hypot(vx,vy);if(l<1){vx=-1;vy=0;}else{vx/=l;vy/=l;}
+    if(o.startDir){vx=o.startDir[0];vy=o.startDir[1];}
+    const x1=n.x+vx*(R+46),y1=n.y+vy*(R+46),x2=n.x+vx*(R+3),y2=n.y+vy*(R+3);
+    s+=`<g class="startmark"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.startBad?'#e63946':'#1d3557'}" stroke-width="4.5" marker-end="url(#${o.startBad?'a2r':'a2'})"/><text x="${x1}" y="${y1-8}" text-anchor="middle" font-size="13" font-weight="700" fill="#1d3557">Start</text></g>`;}
+  for(const n of o.nodes){const act=o.active===n.k,sel=o.sel===n.k,end=o.ends.includes(n.k);const nm=NAME2[n.k]||n.k;
+    const fs=nm.length>9?13:nm.length>7?14.5:nm.length>5?17:19;
+    const txt=nm.includes(" ")&&nm.length>7?nm.split(" ").map((t,i,arr)=>`<tspan x="${n.x}" dy="${i?fs+2:-(arr.length-1)*(fs+2)/2}">${t}</tspan>`).join(""):nm;
+    s+=`<g class="node" data-node="${n.k}"><circle cx="${n.x}" cy="${n.y}" r="${R}" fill="${act?'#ffd23f':'#fff'}" stroke="${sel?'#ff6b00':'#1d3557'}" stroke-width="${sel?7:4.5}" ${sel?'stroke-dasharray="9 6"':''}/>${end?`<circle cx="${n.x}" cy="${n.y}" r="${R-7}" fill="none" stroke="#1d3557" stroke-width="3"/>`:""}<text x="${n.x}" y="${n.y+fs/3}" text-anchor="middle" font-size="${fs}" font-weight="900" font-style="italic" fill="#1d3557">${txt}</text></g>`;}
+  for(const L of labels){const lines=[L.a.label];if(L.a.out)lines.push("Ausgabe: "+L.a.out);const w=Math.max(36,Math.max(...lines.map(t=>t.length))*7.6+16),h=lines.length>1?38:24;
+    s+=`<g class="hit" data-arrow="${L.i}"><rect x="${L.lx-w/2}" y="${L.ly-h/2}" width="${w}" height="${h}" rx="7" fill="${L.bad?'#ffe2e2':'#fff'}" stroke="${L.col}" stroke-width="2"/>`;
+    lines.forEach((t,j)=>{s+=`<text x="${L.lx}" y="${L.ly-h/2+16+j*16}" text-anchor="middle" font-size="${j?12:13.5}" font-weight="700" fill="${j?'#b35c00':L.col}">${t}</text>`;});s+=`</g>`;}
+  return s+"</svg>";}
+// Simulation: in welchen Zustand führt eine Eingabe? (kein passender Pfeil → Zustand bleibt)
+function step2(arrows,state,input){const a=arrows.find(x=>x.from===state&&(x.label===input||(x.label||"").split(" oder ").includes(input)));return a?{to:a.to,i:arrows.indexOf(a),out:a.out}:null;}
 /* ===== 08-oberflaeche.js ===== */
 /* =========================================================
    OVERLAYS
@@ -578,7 +943,7 @@ document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{b.blur();if(o
 function head(t){return `<button class="btn small grey close" onclick="closeOv()">✕</button><h2 class="title">${t}</h2>`;}
 function openOv(w){
   ovBox.dataset.lock="";
-  if(w==="inv"){showOv(head("🎒 Inventar")+(S.inv.length?`<div class="grid">${S.inv.map(k=>`<div class="item"><div class="ic">${ITEMS[k].ic}</div><b>${ITEMS[k].n}</b><div style="opacity:.85;font-size:14px">${ITEMS[k].d}</div></div>`).join("")}</div>`:`<p>Dein Inventar ist noch leer. Erkunde die Insel!</p>`));}
+  if(w==="inv"){showOv(head("🎒 Rucksack")+(S.inv.length?`<div class="grid">${S.inv.map(k=>`<div class="item"><div class="ic">${ITEMS[k].ic}</div><b>${ITEMS[k].n}</b><div style="opacity:.85;font-size:14px">${ITEMS[k].d}</div></div>`).join("")}</div>`:`<p>Dein Rucksack ist noch leer. Erkunde die Insel!</p>`));}
   if(w==="book"){if(!has("book"))return showOv(head("📒 Handbuch")+"<p>Du hast noch kein Handbuch. Tilda weiß, wo es ist.</p>");
     showOv(head("📒 Mechaniker-Handbuch")+`<p style="margin-top:0">Deine Wissenskarten. Übertrage sie auch in dein Papier-Handbuch!</p><div class="grid">${CARD_ORDER.map(k=>{const c=CARDS[k];const got=c&&S.cards.includes(k);return got?`<div class="item" style="background:#fffbe6;color:#10213a;border-color:#ffb703"><div style="font:900 italic 18px sans-serif;color:#b35c00;text-transform:uppercase">${c.t}</div><div style="font-size:15px;margin:6px 0">${c.x}</div><div style="font-size:14px;background:#eef4ff;border-radius:8px;padding:6px">${c.b}</div></div>`:`<div class="item locked"><div class="ic">❔</div><b>${c?"???":"???"}</b><div style="font-size:13px;opacity:.8">Noch nicht gefunden</div></div>`;}).join("")}</div>`);}
   if(w==="mis"){let h=head("🗺️ Missionen")+`<h3 style="margin:6px 0">Hauptmissionen</h3>`;
@@ -645,6 +1010,77 @@ function setupDrag(opt){
   function zoneAt(e){const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.closest?el.closest(opt.targets):null;}
   window.onpointermove=move;
   window.onpointerup=e=>{if(!drag)return;const z=zoneAt(e);if(z){if(opt.drop)opt.drop(drag,z);else opt.slot(z).appendChild(drag);}drag.style.opacity=1;ghost.remove();ghost=drag=null;document.querySelectorAll(opt.targets).forEach(z=>z.classList.remove("hover"));};
+}
+
+/* ---------- Missions-Gerüst für Mission 3–7 ---------- */
+const MCFG={},TRY={},RENDER={};let mw={};   // mw = Arbeitsstand der offenen Mission (wird nicht gespeichert)
+function startMission(n){ovBox.dataset.lock="1";mode="ui";ov.classList.remove("hidden");tipN=0;mw={};RENDER[n]();}
+function advance(n){S["m"+n]++;tipN=0;mw={};autosave();RENDER[n]();}
+function shell(n,bubble,content,canNext,cls){missionShell(MCFG[n],bubble,content,canNext,cls);}
+// Multiple-Choice-Frage: html erzeugen und danach mit bindQ verbinden
+function qHtml(id,q,opts){return `<div id="${id}" style="margin-top:12px"><b style="font-size:17px">${q}</b><div class="qopts">${opts.map((t,i)=>`<button class="qopt" data-i="${i}">${t}</button>`).join("")}</div></div>`;}
+function bindQ(id,correct,onRight,wrongMsg){document.querySelectorAll(`#${id} .qopt`).forEach(b=>b.onclick=()=>{
+  if(+b.dataset.i!==correct){b.classList.add("bad");setTimeout(()=>b.classList.remove("bad"),400);setBubble(typeof wrongMsg==="function"?wrongMsg(+b.dataset.i):wrongMsg,"warn");return;}
+  document.querySelectorAll(`#${id} .qopt`).forEach(x=>x.disabled=true);b.classList.add("good");onRight();});}
+// Ausprobieren: der kaputte Automat (gleiches Fenster wie Mission 2)
+function openTry(n){
+  const c=TRY[n];ovBox.dataset.lock="";mode="ui";ov.classList.remove("hidden");tipN=0;const w={count:0,used:{}};
+  missionShell(Object.assign({},MCFG[n],{step:()=>-1}),c.intro,
+    `${c.scene()}<div class="row" style="justify-content:center;margin-top:10px">${c.buttons.map((b,i)=>`<button class="btn ${i%2?'blue':''}" data-try="${i}">${b}</button>`).join("")}</div><div id="tryLog" style="text-align:center;font-weight:800;margin-top:10px;min-height:24px"></div>`,false);
+  if(c.setup)c.setup();
+  document.querySelectorAll("[data-try]").forEach(b=>b.onclick=()=>{const i=+b.dataset.try;w.count++;w.used[i]=1;
+    document.getElementById("tryLog").textContent=c.press(i,w);
+    if(w.count>=c.need&&Object.keys(w.used).length>=Math.min(2,c.buttons.length)&&!w.ok){w.ok=1;setBubble(c.outro,"good");
+      const nb=document.getElementById("bNext");nb.textContent="🔍 Teile suchen ▶";enableNext(()=>markSeen(n));}});
+}
+// Mission geschafft
+function finishMission(n,plan,lines){
+  S.f["m"+n+"done"]=1;S["m"+n]=MCFG[n].steps.length;S.inv=S.inv.filter(k=>PART_OF[k]!==n);if(plan&&!S.inv.includes(plan))S.inv.push(plan);autosave();
+  ovBox.dataset.lock="";ov.classList.add("hidden");mode="play";
+  banner("Mission "+n+"<br>geschafft! 🎉");
+  setTimeout(()=>say("Tilda",lines,n===7?finale:updTask),2300);
+}
+
+/* ---------- Diagramm-Editor: Kreise setzen, Pfeile ziehen, beschriften (Mission 4 und 7) ----------
+   opt: {states:[Schlüssel], inputs:[Eingaben], start:true, end:true, w, h, onChange()} */
+function makeEditor(host,opt){
+  const ed={nodes:[],arrows:[],start:null,ends:[],mode:"arrow",placing:null,sel:null,pending:null,R:44,w:opt.w||640,h:opt.h||330};
+  const msg=(t,c)=>setBubble(t,c||"");
+  ed.render=()=>{
+    const free=opt.states.filter(k=>!ed.nodes.find(n=>n.k===k));
+    host.innerHTML=`<div class="ed-tools"><span class="edl">Zustände:</span>${free.map(k=>`<button class="qopt ${ed.placing===k?'on':''}" data-place="${k}">◯ ${NAME2[k]}</button>`).join("")||'<span style="opacity:.6">alle gesetzt</span>'}</div>
+      <div class="ed-tools"><span class="edl">Werkzeug:</span><button class="qopt ${ed.mode==="arrow"?'on':''}" data-mode="arrow">↗ Pfeil ziehen</button>${opt.start?`<button class="qopt ${ed.mode==="start"?'on':''}" data-mode="start">▶ Startzustand</button>`:""}${opt.end?`<button class="qopt ${ed.mode==="end"?'on':''}" data-mode="end">◎ Endzustand</button>`:""}<button class="qopt ${ed.mode==="del"?'on':''}" data-mode="del">🗑 Löschen</button><button class="qopt" data-reset="1">↺ Neu anfangen</button></div>
+      <div class="edsvg">${diagram2({nodes:ed.nodes,arrows:ed.arrows,start:ed.start,ends:ed.ends,sel:ed.sel,w:ed.w,h:ed.h,r:ed.R})}</div><div class="labels" id="edLab"></div>`;
+    host.querySelectorAll("[data-place]").forEach(b=>b.onclick=()=>{ed.placing=b.dataset.place;ed.mode="place";ed.sel=null;ed.render();msg("Klicke ins Feld, wo der Kreis <b>"+NAME2[ed.placing]+"</b> hin soll.");});
+    host.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{if(ed.pending)return;ed.mode=b.dataset.mode;ed.placing=null;ed.sel=null;ed.render();
+      msg({arrow:"Klicke auf den Zustand vorher und dann auf den Zustand nachher.",start:"Klicke auf den Zustand, in dem der Automat beginnt.",end:"Klicke auf den Zustand, der das Ziel ist. Er bekommt einen doppelten Kreis.",del:"Klicke auf einen Kreis oder Pfeil, um ihn zu löschen."}[ed.mode]);});
+    host.querySelector("[data-reset]").onclick=()=>{if(ed.pending)return;ed.nodes=[];ed.arrows=[];ed.start=null;ed.ends=[];ed.sel=null;ed.mode="arrow";ed.render();opt.onChange&&opt.onChange();msg("Alles gelöscht. Fang neu an!");};
+    const svg=host.querySelector("svg");
+    svg.addEventListener("click",e=>{if(ed.pending)return;
+      const nodeEl=e.target.closest(".node"),hitEl=e.target.closest(".hit");
+      if(nodeEl)return nodeClick(nodeEl.dataset.node);
+      if(hitEl){ed.arrows.splice(+hitEl.dataset.arrow,1);ed.render();opt.onChange&&opt.onChange();return msg("Pfeil gelöscht.");}
+      if(ed.mode==="place"&&ed.placing){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(svg.getScreenCTM().inverse());
+        const x=Math.max(ed.R+4,Math.min(ed.w-ed.R-4,p.x)),y=Math.max(ed.R+4,Math.min(ed.h-ed.R-4,p.y));
+        if(ed.nodes.some(n=>Math.hypot(n.x-x,n.y-y)<2*ed.R+12))return msg("Da ist schon ein Kreis. Klicke auf eine freie Stelle.","warn");
+        ed.nodes.push({k:ed.placing,x:Math.round(x),y:Math.round(y)});ed.placing=null;ed.mode="arrow";ed.render();opt.onChange&&opt.onChange();msg("Kreis gesetzt.");}});
+  };
+  function nodeClick(k){
+    if(ed.mode==="del"){ed.nodes=ed.nodes.filter(n=>n.k!==k);ed.arrows=ed.arrows.filter(a=>a.from!==k&&a.to!==k);if(ed.start===k)ed.start=null;ed.ends=ed.ends.filter(x=>x!==k);ed.render();opt.onChange&&opt.onChange();return msg("Kreis gelöscht.");}
+    if(ed.mode==="start"){ed.start=k;ed.mode="arrow";ed.render();opt.onChange&&opt.onChange();return msg("Startzustand: <b>"+NAME2[k]+"</b>.");}
+    if(ed.mode==="end"){ed.ends=ed.ends.includes(k)?ed.ends.filter(x=>x!==k):ed.ends.concat(k);ed.mode="arrow";ed.render();opt.onChange&&opt.onChange();return msg(ed.ends.includes(k)?"<b>"+NAME2[k]+"</b> ist jetzt ein Endzustand.":"Endzustand entfernt.");}
+    if(ed.mode==="place")return;
+    if(!ed.sel){ed.sel=k;ed.render();return msg("Zustand <b>"+NAME2[k]+"</b> gewählt. Klicke jetzt auf den Zustand nachher.");}
+    if(ed.sel===k){ed.sel=null;ed.render();return msg("Wähle zwei verschiedene Kreise.","warn");}
+    if(ed.arrows.find(a=>a.from===ed.sel&&a.to===k)){ed.sel=null;ed.render();return msg("Diesen Pfeil gibt es schon.","warn");}
+    ed.pending={from:ed.sel,to:k};ed.arrows.push({from:ed.sel,to:k,label:""});ed.sel=null;ed.render();
+    msg("Pfeil von <b>"+NAME2[ed.pending.from]+"</b> nach <b>"+NAME2[k]+"</b>. Welche <b>Eingabe</b> gehört daran?");
+    const lab=host.querySelector("#edLab");lab.innerHTML=opt.inputs.map(t=>`<button class="qopt">${t}</button>`).join("")+`<button class="qopt" data-cancel="1">✕ Abbrechen</button>`;
+    lab.querySelectorAll(".qopt").forEach(b=>b.onclick=()=>{const a=ed.arrows[ed.arrows.length-1];
+      if(b.dataset.cancel)ed.arrows.pop();else{if(ed.arrows.some(x=>x!==a&&x.from===a.from&&x.label===b.textContent)){msg("Von <b>"+NAME2[a.from]+"</b> gibt es schon einen Pfeil mit „"+b.textContent+"“. Ein Automat braucht eindeutige Regeln.","warn");return;}a.label=b.textContent;}
+      ed.pending=null;ed.render();opt.onChange&&opt.onChange();if(!b.dataset.cancel)msg("Pfeil beschriftet: „"+a.label+"“.");});
+  }
+  ed.render();return ed;
 }
 /* ===== 10-mission1.js ===== */
 /* =========================================================
@@ -932,6 +1368,350 @@ function finishM2(){
   banner("Mission 2<br>geschafft! 🎉");
   setTimeout(()=>say("Tilda",["Klasse, "+S.name+"! Der Snackautomat funktioniert wieder. Snacks gibt es jetzt nur noch gegen Geld.","Du kennst jetzt zwei neue Begriffe: <b>Eingabe & Ausgabe</b> und <b>Ein Automat merkt sich etwas</b>. Sie stehen in deinem Handbuch.","📄 Hol jetzt dein <b>Papier-Handbuch</b> und fülle die Seite zu Mission 2 aus.","Als Nächstes wartet das Leuchtturm-Licht. Frag deine Lehrkraft nach der Freigabe für Mission 3. Speichere vorher deinen Fortschrittscode!"],updTask),2300);
 }
+/* ===== 12-mission3.js ===== */
+/* =========================================================
+   MISSION 3 – DAS LEUCHTTURM-LICHT (mittlere Begleitung)
+   Lernziel: Zustandstabelle ausfüllen
+   ========================================================= */
+MCFG[3]={title:"Mission 3 · Das Leuchtturm-Licht",steps:["Schaltplan lesen","Tabelle ausfüllen","Startzustand","Testen"],step:()=>S.m3,
+ tips:[["Such im Plan den Kreis AN. Welcher Pfeil mit „Taste drücken“ geht von dort weg?","Folge dem Pfeil bis zu seiner Spitze. Dort ist der neue Zustand.","Gibt es keinen passenden Pfeil, bleibt das Licht, wie es ist."],
+  ["Jede Zeile ist ein Pfeil: Beginne beim Zustand vorher und such den Pfeil mit der Eingabe.","Klicke so oft auf ein Feld, bis der richtige Zustand drinsteht.","Wenn es im Plan keinen Pfeil gibt, bleibt das Licht im gleichen Zustand."],
+  ["Am Tag braucht niemand das Licht.","Wie ist das Licht, bevor jemand einen Knopf drückt?","Der Startzustand ist der Zustand, in dem das Licht ruht."],
+  ["Drück die Knöpfe und schau, welche Zeile in der Tabelle leuchtet.","Bring das Licht einmal in jeden Zustand.","Probier auch den Notfall-Knopf aus."]],
+ tryTips:["Drück beide Knöpfe ein paar Mal.","Schau genau: Passiert immer das Gleiche?","Achte darauf, ob du vorhersagen kannst, was passiert."]};
+const L3_NODES=[{k:"aus",x:110,y:250},{k:"an",x:320,y:78},{k:"blinkt",x:530,y:250}];
+const L3_ARROWS=[{from:"aus",to:"an",label:"Taste drücken"},{from:"an",to:"blinkt",label:"Taste drücken oder Notfall-Knopf"},{from:"blinkt",to:"aus",label:"Taste drücken"},{from:"aus",to:"blinkt",label:"Notfall-Knopf"}];
+const L3_ROWS=[["aus","Taste drücken"],["an","Taste drücken"],["blinkt","Taste drücken"],["aus","Notfall-Knopf"],["an","Notfall-Knopf"],["blinkt","Notfall-Knopf"]];
+const L3_IN=["Taste drücken","Notfall-Knopf"];
+const l3next=(st,inp)=>{const r=step2(L3_ARROWS,st,inp);return r?r.to:st;};
+function lighthouseSVG(){return `<svg viewBox="0 0 200 260" style="width:100%;max-width:200px;display:block;margin:auto"><rect width="200" height="260" rx="12" fill="#1d2b5a"/>
+ <g id="lhRays" style="opacity:0"><polygon points="100,62 0,30 0,94" fill="#fff6a0" opacity=".5"/><polygon points="100,62 200,30 200,94" fill="#fff6a0" opacity=".5"/></g>
+ <rect x="80" y="44" width="40" height="34" rx="6" fill="#333" /><circle id="lhBulb" cx="100" cy="61" r="14" fill="#555"/>
+ <polygon points="76,44 124,44 100,24" fill="#e63946"/><polygon points="78,78 122,78 132,240 68,240" fill="#fff"/>
+ <rect x="74" y="110" width="54" height="22" fill="#e63946"/><rect x="70" y="170" width="62" height="22" fill="#e63946"/><rect x="88" y="208" width="24" height="32" fill="#5a3a1e"/>
+ <text id="lhTxt" x="100" y="254" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">AUS</text></svg>`;}
+let lhTimer=null;
+function lhShow(st){const b=document.getElementById("lhBulb"),r=document.getElementById("lhRays"),t=document.getElementById("lhTxt");if(!b)return;clearInterval(lhTimer);
+  t.textContent=NAME2[st]||"???";
+  if(st==="aus"){b.setAttribute("fill","#555");r.style.opacity=0;}
+  else if(st==="an"){b.setAttribute("fill","#fff36b");r.style.opacity=1;}
+  else{let on=true;const f=()=>{if(!document.getElementById("lhBulb"))return clearInterval(lhTimer);on=!on;b.setAttribute("fill",on?"#fff36b":"#555");r.style.opacity=on?1:0;};f();lhTimer=setInterval(f,300);}}
+TRY[3]={intro:"Das ist der Schaltkasten vom Leuchtturm-Licht. Drück die Knöpfe. Was passiert?",scene:lighthouseSVG,buttons:["🔘 Taste drücken","🚨 Notfall-Knopf"],need:4,
+ setup:()=>lhShow("aus"),
+ press:()=>{const st=["aus","an","blinkt"][Math.floor(Math.random()*3)];lhShow(st);return "Das Licht ist jetzt "+NAME2[st]+" – ganz zufällig!";},
+ outro:"Das Licht springt wild hin und her! Der Schaltkasten hat seine Regeln vergessen. Wir brauchen den <b>Schaltplan</b> und eine neue <b>Glühbirne</b>. Sie liegen in den blauen Kisten am Leuchtturm."};
+function openMission3(){startMission(3);}
+function tableHtml(rows,nextCells,hl){return `<table class="ztab"><tr><th>Zustand vorher</th><th>Eingabe</th><th>Zustand nachher</th></tr>${rows.map((r,i)=>`<tr class="${hl===i?'hl':''}"><td><b>${NAME2[r[0]]}</b></td><td>${r[1]}</td><td>${nextCells(r,i)}</td></tr>`).join("")}</table>`;}
+RENDER[3]=function(){
+  const st=S.m3;
+  if(st===0){
+    shell(3,"Hier ist der Schaltplan des Lichts. Lies ihn genau und beantworte meine Fragen.",
+      `${diagram2({nodes:L3_NODES,arrows:L3_ARROWS})}${qHtml("q1","Das Licht ist AN. Du drückst die Taste. Was passiert?",["Es geht AUS.","Es BLINKT.","Es bleibt AN."])}<div id="q2wrap" class="hidden">${qHtml("q2","Das Licht BLINKT. Du drückst den Notfall-Knopf. Was passiert?",["Es geht AUS.","Es geht AN.","Es blinkt weiter."])}</div>`,false);
+    bindQ("q1",1,()=>{setBubble("Richtig! Von AN führt der Pfeil mit „Taste drücken“ zu BLINKT.","good");document.getElementById("q2wrap").classList.remove("hidden");},"Such den Kreis AN und folge dem Pfeil mit „Taste drücken“.");
+    bindQ("q2",2,()=>{setBubble("Genau! Bei BLINKT gibt es keinen Pfeil für den Notfall-Knopf. Das Licht <b>bleibt im Zustand</b> BLINKT.","good");enableNext(()=>showCard("tabelle",()=>advance(3)));},"Gibt es bei BLINKT einen Pfeil mit „Notfall-Knopf“?");
+  }
+  else if(st===1){
+    mw.cells=mw.cells||L3_ROWS.map(()=>null);const opts=["aus","an","blinkt"];
+    const draw=()=>{document.getElementById("tab").innerHTML=tableHtml(L3_ROWS,(r,i)=>`<button class="cell ${mw.bad&&mw.bad[i]?'bad':''}" data-cell="${i}">${mw.cells[i]?NAME2[mw.cells[i]]:"?"}</button>`);
+      document.querySelectorAll("#tab [data-cell]").forEach(b=>b.onclick=()=>{const i=+b.dataset.cell;const cur=opts.indexOf(mw.cells[i]);mw.cells[i]=opts[(cur+1)%3];if(mw.bad)mw.bad[i]=false;draw();});};
+    shell(3,"Der Schaltkasten versteht nur Tabellen. Übertrage den Schaltplan in die <b>Zustandstabelle</b>. Klicke auf ein Feld, um den Zustand nachher zu wählen.",
+      `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:center"><div style="flex:1 1 300px;max-width:380px">${diagram2({nodes:L3_NODES,arrows:L3_ARROWS})}</div><div id="tab" style="flex:1 1 360px"></div></div><div style="text-align:center;margin-top:8px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+    draw();
+    document.getElementById("bCheck").onclick=()=>{if(mw.cells.some(c=>!c))return setBubble("Es sind noch Felder mit „?“ frei. Fülle zuerst alle aus.","warn");
+      mw.bad=L3_ROWS.map((r,i)=>mw.cells[i]!==l3next(r[0],r[1]));const n=mw.bad.filter(Boolean).length;draw();
+      if(n)return setBubble(n>1?n+" Felder stimmen noch nicht. Sie sind rot markiert. Vergleiche mit dem Plan!":"1 Feld stimmt noch nicht. Es ist rot markiert. Vergleiche mit dem Plan!","warn");
+      setBubble("Perfekt! Die Tabelle zeigt genau die gleichen Regeln wie der Plan. Auch die Zeile, in der das Licht im Zustand <b>bleibt</b>, ist richtig.","good");enableNext(()=>advance(3));};
+  }
+  else if(st===2){
+    shell(3,"In welchem Zustand soll das Licht <b>starten</b>? Klicke auf den Kreis.",`<div id="dg"></div>`,false);
+    const draw=()=>{document.getElementById("dg").innerHTML=diagram2({nodes:L3_NODES,arrows:L3_ARROWS,start:mw.start});
+      document.querySelectorAll("#dg .node").forEach(n=>n.onclick=()=>{mw.start=n.dataset.node;draw();
+        if(mw.start==="aus"){setBubble("Richtig! Das Licht startet <b>AUS</b>.","good");enableNext(()=>advance(3));}
+        else{setBubble("Hmm. Soll das Licht schon leuchten, bevor jemand einen Knopf drückt?","warn");disableNext();}});};draw();
+  }
+  else if(st===3){
+    mw.state="aus";mw.seen={aus:1};mw.notfall=0;mw.n=0;
+    shell(3,"Jetzt testen wir. Drück die Knöpfe und schau, ob Licht und Tabelle zusammenpassen. Bring das Licht in <b>jeden Zustand</b> und probier den <b>Notfall-Knopf</b>.",
+      `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:center"><div style="flex:0 1 190px">${lighthouseSVG()}</div><div id="tab" style="flex:1 1 360px"></div></div>
+       <div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="bT">🔘 Taste drücken</button><button class="btn blue" id="bN">🚨 Notfall-Knopf</button></div><div id="stat" style="text-align:center;font-weight:800;margin-top:6px"></div>`,false);
+    const draw=hl=>{document.getElementById("tab").innerHTML=tableHtml(L3_ROWS,r=>"<b>"+NAME2[l3next(r[0],r[1])]+"</b>",hl);lhShow(mw.state);
+      document.getElementById("stat").textContent=`Zustände: ${Object.keys(mw.seen).length}/3 · Notfall-Knopf: ${mw.notfall?"✓":"–"}`;};
+    draw();
+    const press=inp=>{const row=L3_ROWS.findIndex(r=>r[0]===mw.state&&r[1]===inp);const nx=l3next(mw.state,inp);const same=nx===mw.state;mw.state=nx;mw.seen[nx]=1;mw.n++;if(inp==="Notfall-Knopf")mw.notfall=1;draw(row);
+      setBubble(same?"Das Licht bleibt <b>"+NAME2[nx]+"</b> – genau wie in der gelben Zeile.":"Jetzt ist das Licht <b>"+NAME2[nx]+"</b>. Siehst du die gelbe Zeile?","");
+      if(Object.keys(mw.seen).length===3&&mw.notfall&&mw.n>=4&&!mw.ok){mw.ok=1;setBubble("Licht und Tabelle passen perfekt zusammen. Bauen wir die Tabelle ein!","good");const b=document.getElementById("bNext");b.textContent="🔧 Tabelle einbauen";enableNext(()=>finishMission(3,"plan3",
+        ["Toll, "+esc(S.name)+"! Das Leuchtturm-Licht arbeitet wieder nach seinen Regeln.","Neu in deinem Handbuch: die <b>Zustandstabelle</b>.","📄 Hol dein <b>Papier-Handbuch</b> und fülle die Seite zu Mission 3 aus.","Als Nächstes wartet die Zugbrücke im Wald. Frag deine Lehrkraft nach der Freigabe für Mission 4. Speichere vorher deinen Fortschrittscode!"]));}};
+    document.getElementById("bT").onclick=()=>press("Taste drücken");document.getElementById("bN").onclick=()=>press("Notfall-Knopf");
+  }
+};
+/* ===== 13-mission4.js ===== */
+/* =========================================================
+   MISSION 4 – DIE ZUGBRÜCKE (Wald, mittlere Begleitung)
+   Lernziel: aus einer Tabelle selbst ein Diagramm zeichnen
+   ========================================================= */
+MCFG[4]={title:"Mission 4 · Die Zugbrücke",steps:["Tabelle lesen","Diagramm zeichnen","Testen"],step:()=>S.m4,
+ tips:[["Zähle, welche verschiedenen Zustände in der Tabelle vorkommen.","Schau in die Spalten „vorher“ und „nachher“.","Jeder Zustand zählt nur einmal, auch wenn er öfter vorkommt."],
+  ["Setze zuerst für jeden Zustand aus der Tabelle einen Kreis. Ein Schiff ist kein Zustand der Brücke.","Dann wird jede Tabellenzeile zu einem Pfeil: von „vorher“ nach „nachher“, mit der Eingabe daran.","Zum Schluss: ▶ Startzustand wählen und auf den Kreis klicken, der unter der Tabelle steht."],
+  ["Drück die Eingaben und schau, ob Brücke und Diagramm zusammenpassen.","Bring die Brücke einmal in jeden Zustand.","Probier auch eine Eingabe, für die es keinen Pfeil gibt."]],
+ tryTips:["Drück die Knöpfe nacheinander.","Passiert immer das, was du erwartest?","Was macht die Brücke, wenn kein Schiff kommt?"]};
+const B4_ROWS=[["unten","Schiff kommt","oben"],["oben","Schiff ist durch","unten"],["unten","Sturm","gesperrt"],["gesperrt","Sturm vorbei","unten"]];
+const B4_IN=["Schiff kommt","Schiff ist durch","Sturm","Sturm vorbei"];
+const B4_ARROWS=B4_ROWS.map(r=>({from:r[0],to:r[2],label:r[1]}));
+const B4_DEFAULT={nodes:[{k:"unten",x:320,y:230},{k:"oben",x:110,y:90},{k:"gesperrt",x:530,y:90}],arrows:B4_ARROWS,start:"unten"};
+function bridgeSVG(){return `<svg viewBox="0 0 240 200" style="width:100%;max-width:250px;display:block;margin:auto"><rect width="240" height="200" rx="12" fill="#8fd3ff"/>
+ <g id="brStorm" style="opacity:0"><rect width="240" height="200" rx="12" fill="#56607a" opacity=".55"/><ellipse cx="70" cy="30" rx="40" ry="16" fill="#3d4557"/><ellipse cx="170" cy="36" rx="44" ry="16" fill="#3d4557"/>${[40,80,120,160,200].map(x=>`<line x1="${x}" y1="50" x2="${x-8}" y2="70" stroke="#d8f1ff" stroke-width="2"/>`).join("")}</g>
+ <rect x="0" y="130" width="240" height="70" fill="#2ec4f0"/><rect x="0" y="110" width="70" height="90" fill="#46a83a"/><rect x="170" y="110" width="70" height="90" fill="#46a83a"/>
+ <g id="brShip" style="opacity:0"><polygon points="95,150 150,150 140,168 105,168" fill="#1d4ed8"/><rect x="112" y="128" width="20" height="22" fill="#fff"/></g>
+ <g id="brDeck" style="transform-origin:70px 112px;transition:transform .5s"><rect x="70" y="106" width="100" height="12" fill="#a86b3c" stroke="#5a3a1e" stroke-width="2"/></g>
+ <rect x="60" y="70" width="10" height="44" fill="#6b7b8c"/><circle id="brLamp" cx="65" cy="66" r="7" fill="#4cd964"/>
+ <text id="brTxt" x="120" y="194" text-anchor="middle" font-size="13" font-weight="800" fill="#10213a">UNTEN</text></svg>`;}
+function bridgeShow(st){const d=document.getElementById("brDeck");if(!d)return;d.style.transform=st==="oben"?"rotate(-70deg)":"rotate(0deg)";
+  document.getElementById("brShip").style.opacity=st==="oben"?1:0;document.getElementById("brStorm").style.opacity=st==="gesperrt"?1:0;
+  document.getElementById("brLamp").setAttribute("fill",st==="unten"?"#4cd964":"#ff2d2d");document.getElementById("brTxt").textContent=NAME2[st]||"???";}
+TRY[4]={intro:"Das ist die Steuerung der Zugbrücke. Probier die Knöpfe aus!",scene:bridgeSVG,buttons:B4_IN.map(t=>"⚙️ "+t),need:4,setup:()=>bridgeShow("unten"),
+ press:()=>{const st=["unten","oben","gesperrt"][Math.floor(Math.random()*3)];bridgeShow(st);return "Die Brücke ist jetzt "+NAME2[st]+" – egal, welchen Knopf du drückst!";},
+ outro:"Die Brücke macht, was sie will! Ihr Bauplan ist verloren gegangen. Im Wald liegen die <b>Tabelle</b> der Brücke und ein neues <b>Zahnrad</b>. Daraus zeichnest du einen neuen Bauplan."};
+function openMission4(){startMission(4);}
+const tab4=(sm)=>`<table class="ztab ${sm?"sm":""}"><tr><th>Zustand vorher</th><th>Eingabe</th><th>Zustand nachher</th></tr>${B4_ROWS.map(r=>`<tr><td><b>${NAME2[r[0]]}</b></td><td>${r[1]}</td><td><b>${NAME2[r[2]]}</b></td></tr>`).join("")}</table><div style="text-align:center;font-weight:700">Die Brücke startet im Zustand <b>UNTEN</b>.</div>`;
+RENDER[4]=function(){
+  const st=S.m4;
+  if(st===0){
+    shell(4,"Das ist die Tabelle der Zugbrücke. Aus ihr zeichnest du gleich den Bauplan. Schau sie dir zuerst genau an.",tab4()+qHtml("q1","Wie viele verschiedene Zustände hat die Zugbrücke?",["2","3","4"]),false);
+    bindQ("q1",1,()=>{setBubble("Richtig: <b>UNTEN</b>, <b>OBEN</b> und <b>GESPERRT</b>.","good");enableNext(()=>advance(4));},"Zähle jeden Zustand nur einmal. Schau in beide Zustands-Spalten.");
+  }
+  else if(st===1){
+    shell(4,"Zeichne jetzt das Diagramm: <b>1.</b> Kreise setzen, <b>2.</b> Pfeile ziehen und beschriften, <b>3.</b> Startzustand markieren. Dann auf „Prüfen“.",
+      `<details open style="margin-bottom:6px"><summary style="cursor:pointer;font-weight:800">📄 Tabelle anzeigen</summary>${tab4(1)}</details><div id="ed"></div><div style="text-align:center;margin-top:8px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+    const ed=mw.ed=makeEditor(document.getElementById("ed"),{states:["unten","oben","gesperrt","schiff"],inputs:B4_IN,start:true,end:false,onChange:()=>{ed.arrows.forEach(a=>a.bad=false);disableNext();}});
+    document.getElementById("bCheck").onclick=()=>{
+      const ks=ed.nodes.map(n=>n.k);
+      if(ks.includes("schiff"))return setBubble("Ein <b>Schiff</b> ist kein Zustand der Brücke. Lösch diesen Kreis wieder (🗑).","warn");
+      const miss=["unten","oben","gesperrt"].filter(k=>!ks.includes(k)).length;if(miss)return setBubble("Es "+(miss>1?"fehlen noch "+miss+" Zustände":"fehlt noch ein Zustand")+" aus der Tabelle.","warn");
+      let bad=0;ed.arrows.forEach(a=>{a.bad=!B4_ARROWS.some(c=>c.from===a.from&&c.to===a.to&&c.label===a.label);if(a.bad)bad++;});ed.render();
+      if(bad)return setBubble(bad+(bad>1?" Pfeile passen":" Pfeil passt")+" nicht zur Tabelle. "+(bad>1?"Sie sind":"Er ist")+" rot. Klick darauf, um "+(bad>1?"sie":"ihn")+" zu löschen.","warn");
+      const missA=B4_ARROWS.length-ed.arrows.length;if(missA>0)return setBubble("Es "+(missA>1?"fehlen noch "+missA+" Pfeile":"fehlt noch ein Pfeil")+". Jede Zeile der Tabelle wird ein Pfeil.","warn");
+      if(!ed.start)return setBubble("Markiere noch den Startzustand: ▶ Startzustand wählen und auf einen Kreis klicken.","warn");
+      if(ed.start!=="unten")return setBubble("Der Startzustand stimmt noch nicht. Schau unter die Tabelle.","warn");
+      S.d4={nodes:ed.nodes,arrows:ed.arrows.map(a=>({from:a.from,to:a.to,label:a.label})),start:ed.start};autosave();
+      setBubble("Super! Dein Diagramm zeigt genau die Regeln aus der Tabelle.","good");enableNext(()=>showCard("diagramm",()=>advance(4)));};
+  }
+  else if(st===2){
+    const D=S.d4||B4_DEFAULT;mw.state=D.start;mw.seen={[D.start]:1};mw.stay=0;
+    shell(4,"Teste dein Diagramm! Bring die Brücke in <b>jeden Zustand</b> und probier auch eine Eingabe, für die es <b>keinen Pfeil</b> gibt.",
+      `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:center"><div style="flex:1 1 380px" id="dg"></div><div style="flex:0 1 230px">${bridgeSVG()}</div></div>
+       <div class="row" style="justify-content:center;margin-top:8px">${B4_IN.map((t,i)=>`<button class="btn small ${i%2?'blue':''}" data-in="${i}">${t}</button>`).join("")}</div><div id="stat" style="text-align:center;font-weight:800;margin-top:6px"></div>`,false);
+    const draw=fl=>{document.getElementById("dg").innerHTML=diagram2(Object.assign({},D,{active:mw.state,flash:fl}));bridgeShow(mw.state);
+      document.getElementById("stat").textContent=`Zustände: ${Object.keys(mw.seen).length}/3 · Eingabe ohne Pfeil: ${mw.stay?"✓":"–"}`;};draw();
+    document.querySelectorAll("[data-in]").forEach(b=>b.onclick=()=>{const inp=B4_IN[+b.dataset.in];const r=step2(D.arrows,mw.state,inp);
+      if(!r){mw.stay=1;draw();setBubble("Für „"+inp+"“ gibt es bei <b>"+NAME2[mw.state]+"</b> keinen Pfeil. Die Brücke bleibt, wie sie ist.","");}
+      else{mw.state=r.to;mw.seen[r.to]=1;draw(r.i);setBubble("Die Brücke ist jetzt <b>"+NAME2[r.to]+"</b>.","");}
+      if(Object.keys(mw.seen).length===3&&mw.stay&&!mw.ok){mw.ok=1;setBubble("Brücke und Diagramm passen zusammen. Bauen wir deinen Plan ein!","good");const nb=document.getElementById("bNext");nb.textContent="🔧 Plan einbauen";
+        enableNext(()=>finishMission(4,"plan4",["Fantastisch! Die Zugbrücke folgt jetzt deinem eigenen Diagramm.","Neu in deinem Handbuch: <b>Diagramm zeichnen</b>.","📄 Hol dein <b>Papier-Handbuch</b> und fülle die Seite zu Mission 4 aus.","Hinter dem Kanal liegt der Hafen. Frag deine Lehrkraft nach der Freigabe für Mission 5. Speichere vorher deinen Fortschrittscode!"]));}});
+  }
+};
+/* ===== 14-mission5.js ===== */
+/* =========================================================
+   MISSION 5 – DER HAFENKRAN (selbstständig)
+   Lernziel: Fehler im Diagramm finden und reparieren
+   ========================================================= */
+MCFG[5]={title:"Mission 5 · Der Hafenkran",steps:["Anleitung lesen","Fehler finden","Testen"],step:()=>S.m5,
+ tips:[["Lies die Anleitung Satz für Satz.","Jeder Satz beschreibt einen Wechsel von einem Zustand in einen anderen.","Bei „Schwenken“ dreht sich der Kran."],
+  ["Prüfe den Startzustand, jede Pfeilrichtung und jede Beschriftung.","Spiel den Kran mit der Anleitung im Kopf durch: Wo beginnt er? Was passiert bei „Hoch“?","Es gibt einen Fehler beim Start, einen bei einer Richtung und einen bei einer Beschriftung."],
+  ["Lade zwei Kisten auf das Schiff.","Achte darauf, welcher Kreis gelb leuchtet.","Probier auch einmal eine Eingabe, die gerade nicht passt."]],
+ tryTips:["Drück die Knöpfe nacheinander.","Landet die Kiste auf dem Schiff?","Passiert immer das Gleiche?"]};
+const K5_NODES=[{k:"kunten",x:110,y:250},{k:"koben",x:320,y:78},{k:"kschiff",x:530,y:250}];
+const K5_OK=[{from:"kunten",to:"koben",label:"Hoch"},{from:"koben",to:"kschiff",label:"Schwenken"},{from:"kschiff",to:"kunten",label:"Ablassen",out:"Kiste abgesetzt"}];
+const K5_BROKEN=()=>[{from:"koben",to:"kunten",label:"Hoch"},{from:"koben",to:"kschiff",label:"Ablassen"},{from:"kschiff",to:"kunten",label:"Ablassen",out:"Kiste abgesetzt"}];
+const K5_IN=["Hoch","Schwenken","Ablassen"];
+function craneSVG(){return `<svg viewBox="0 0 240 200" style="width:100%;max-width:250px;display:block;margin:auto"><rect width="240" height="200" rx="12" fill="#8fd3ff"/>
+ <rect y="150" width="240" height="50" fill="#2ec4f0"/><rect y="140" width="110" height="60" fill="#a86b3c"/>
+ <polygon points="140,150 230,150 220,172 150,172" fill="#1d4ed8"/><rect id="crOnShip" x="170" y="132" width="24" height="18" fill="#8338ec" style="opacity:0"/>
+ <rect x="40" y="40" width="14" height="100" fill="#ffb703"/>
+ <g id="crArm" style="transform-origin:47px 40px;transition:transform .5s"><rect x="40" y="34" width="150" height="10" fill="#ffb703"/>
+  <g id="crHook" style="transition:transform .5s"><line x1="110" y1="44" x2="110" y2="100" stroke="#222" stroke-width="2"/><rect id="crBox" x="98" y="100" width="24" height="18" fill="#8338ec"/></g></g>
+ <text id="crTxt" x="120" y="194" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">UNTEN</text></svg>`;}
+function craneShow(st,dropped){const arm=document.getElementById("crArm");if(!arm)return;const hook=document.getElementById("crHook");
+  arm.style.transform=st==="kschiff"?"scaleX(1.3)":"scaleX(1)";hook.style.transform=st==="kunten"?"translateY(22px)":"translateY(-20px)";
+  document.getElementById("crBox").style.opacity=dropped?0:1;
+  document.getElementById("crOnShip").style.opacity=dropped?1:0;document.getElementById("crTxt").textContent=NAME2[st]||"???";}
+TRY[5]={intro:"Das ist der Hafenkran. Probier aus, ob er die Kiste aufs Schiff bringt!",scene:craneSVG,buttons:K5_IN.map(t=>"🏗️ "+t),need:4,setup:()=>craneShow("kunten"),
+ press:(i)=>{const st=["kunten","koben","kschiff"][Math.floor(Math.random()*3)];craneShow(st);return ["Platsch! Die Kiste ist ins Wasser gefallen!","Der Kran dreht sich in die falsche Richtung!","Nichts passiert.","Der Haken saust nach unten!"][Math.floor(Math.random()*4)];},
+ outro:"Der Kran macht lauter Unsinn! Jemand hat seinen Bauplan falsch abgeschrieben. Hol die <b>Kran-Anleitung</b> und eine neue <b>Schraube</b> aus den Kisten am Hafen."};
+function openMission5(){startMission(5);}
+const anl5=`<div class="rules"><b>📘 Kran-Anleitung</b><br>1. Der Kran startet mit dem Haken <b>UNTEN</b>.<br>2. Mit <b>Hoch</b> fährt der Haken von UNTEN nach <b>OBEN</b>.<br>3. Mit <b>Schwenken</b> dreht sich der Kran von OBEN <b>ÜBER das SCHIFF</b>.<br>4. Mit <b>Ablassen</b> setzt er die Kiste auf dem Schiff ab (Ausgabe) und ist wieder UNTEN.</div>`;
+RENDER[5]=function(){
+  const st=S.m5;
+  if(st===0){
+    shell(5,"Lies die Anleitung des Krans.",anl5+qHtml("q1","Was macht der Kran bei „Schwenken“?",["Der Haken fährt hoch.","Er dreht sich von OBEN über das Schiff.","Er lässt die Kiste fallen."]),false);
+    bindQ("q1",1,()=>{setBubble("Richtig.","good");enableNext(()=>advance(5));},"Lies Satz 3 der Anleitung noch einmal.");
+  }
+  else if(st===1){
+    mw.arrows=mw.arrows||K5_BROKEN();mw.start=mw.start||"kschiff";mw.selA=null;
+    shell(5,"Im Bauplan des Krans sind <b>3 Fehler</b> versteckt. Vergleiche mit der Anleitung. Klicke auf einen Pfeil oder Kreis, um ihn zu ändern.",
+      `${anl5}<div id="dg"></div><div id="fix" class="labels"></div><div style="text-align:center;margin-top:8px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+    const errs=()=>K5_OK.filter(c=>!mw.arrows.some(a=>a.from===c.from&&a.to===c.to&&a.label===c.label)).length+(mw.start!=="kunten"?1:0);
+    const draw=()=>{document.getElementById("dg").innerHTML=diagram2({nodes:K5_NODES,arrows:mw.arrows,start:mw.start,sel:null,mark:mw.selA!=null?{[mw.selA]:true}:null});
+      document.querySelectorAll("#dg .hit").forEach(h=>h.onclick=()=>{mw.selA=+h.dataset.arrow;draw();const a=mw.arrows[mw.selA];
+        document.getElementById("fix").innerHTML=`<span style="font-weight:800;align-self:center">Pfeil „${a.label}“:</span><button class="qopt sm" data-f="rev">↔ Richtung umdrehen</button>`+K5_IN.filter(t=>t!==a.label).map(t=>`<button class="qopt sm" data-f="${t}">Beschriftung: ${t}</button>`).join("")+`<button class="qopt sm" data-f="x">✕ Stimmt so</button>`;
+        document.querySelectorAll("#fix .qopt").forEach(b=>b.onclick=()=>{const f=b.dataset.f;
+          if(f==="rev"){const t=a.from;a.from=a.to;a.to=t;}else if(f!=="x"){a.label=f;if(f==="Ablassen")a.out="Kiste abgesetzt";else delete a.out;}
+          mw.selA=null;document.getElementById("fix").innerHTML="";disableNext();draw();setBubble(f==="x"?"Okay.":"Geändert. Prüfe weiter!","");});});
+      document.querySelectorAll("#dg .node").forEach(n=>n.onclick=()=>{const k=n.dataset.node;mw.selA=null;draw();
+        document.getElementById("fix").innerHTML=`<span style="font-weight:800;align-self:center">Zustand ${NAME2[k]}:</span><button class="qopt sm" data-s="1">▶ Startzustand hierher</button><button class="qopt sm" data-s="0">✕ Abbrechen</button>`;
+        document.querySelectorAll("#fix .qopt").forEach(b=>b.onclick=()=>{if(b.dataset.s==="1")mw.start=k;document.getElementById("fix").innerHTML="";disableNext();draw();});});};
+    draw();
+    document.getElementById("bCheck").onclick=()=>{const e=errs();
+      if(e)return setBubble("Es "+(e>1?"stimmen noch "+e+" Stellen":"stimmt noch 1 Stelle")+" nicht. Vergleiche Start, Richtungen und Beschriftungen mit der Anleitung.","warn");
+      setBubble("Alle Fehler gefunden! Der Bauplan stimmt jetzt mit der Anleitung überein.","good");enableNext(()=>showCard("fehler",()=>advance(5)));};
+  }
+  else if(st===2){
+    mw.state="kunten";mw.boxes=0;mw.stay=0;
+    shell(5,"Teste den Kran: Lade <b>2 Kisten</b> aufs Schiff und probier eine Eingabe, die gerade nicht passt.",
+      `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:center"><div style="flex:1 1 380px" id="dg"></div><div style="flex:0 1 230px">${craneSVG()}</div></div>
+       <div class="row" style="justify-content:center;margin-top:8px">${K5_IN.map((t,i)=>`<button class="btn small ${i%2?'blue':''}" data-in="${i}">${t}</button>`).join("")}</div><div id="stat" style="text-align:center;font-weight:800;margin-top:6px"></div>`,false);
+    const draw=(fl,dropped)=>{document.getElementById("dg").innerHTML=diagram2({nodes:K5_NODES,arrows:K5_OK,start:"kunten",active:mw.state,flash:fl});craneShow(mw.state,dropped);
+      document.getElementById("stat").textContent=`Kisten auf dem Schiff: ${Math.min(mw.boxes,2)}/2 · Eingabe ohne Pfeil: ${mw.stay?"✓":"–"}`;};draw();
+    document.querySelectorAll("[data-in]").forEach(b=>b.onclick=()=>{const inp=K5_IN[+b.dataset.in];const r=step2(K5_OK,mw.state,inp);
+      if(!r){mw.stay=1;draw();setBubble("Kein Pfeil für „"+inp+"“ – der Kran bleibt <b>"+NAME2[mw.state]+"</b>.","");}
+      else{mw.state=r.to;if(r.out)mw.boxes++;draw(r.i,!!r.out);setBubble(r.out?"Kiste abgesetzt! 📦":"Der Kran ist jetzt <b>"+NAME2[r.to]+"</b>.","");}
+      if(mw.boxes>=2&&mw.stay&&!mw.ok){mw.ok=1;setBubble("Der Kran arbeitet fehlerfrei!","good");const nb=document.getElementById("bNext");nb.textContent="🔧 Plan einbauen";
+        enableNext(()=>finishMission(5,"plan5",["Stark! Du hast alle Fehler im Bauplan gefunden.","Neu in deinem Handbuch: <b>Fehler finden</b>.","📄 Hol dein <b>Papier-Handbuch</b> und fülle die Seite zu Mission 5 aus.","Jetzt geht es zum Bunker am Berg. Frag deine Lehrkraft nach der Freigabe für Mission 6. Speichere vorher deinen Fortschrittscode!"]));}});
+  }
+};
+/* ===== 15-mission6.js ===== */
+/* =========================================================
+   MISSION 6 – DAS BUNKER-CODESCHLOSS (Berg, selbstständig)
+   Lernziel: Diagramm lesen, richtige Eingabefolge finden, Endzustand
+   ========================================================= */
+MCFG[6]={title:"Mission 6 · Das Bunker-Codeschloss",steps:["Plan lesen","Code finden","Endzustand"],step:()=>S.m6,
+ tips:[["Such den Kreis 1 RICHTIG. Welche Pfeile gehen von dort weg?","Steht ■ an einem dieser Pfeile? Wenn nicht, gilt „andere Taste“.","Folge dem Pfeil „andere Taste“."],
+  ["Beginne bei START und folge den Pfeilen nach rechts.","An jedem Pfeil steht die Taste, die du drücken musst.","Drückst du eine falsche Taste, fängt das Schloss wieder bei START an."],
+  ["Bei welchem Zustand ist die Tür offen?","Der Endzustand ist das Ziel des Automaten.","Klicke auf den Kreis ganz rechts."]],
+ tryTips:["Drück verschiedene Tasten.","Kannst du eine Regel erkennen?","Ohne Plan ist es fast unmöglich, den Code zu erraten."]};
+const C6_NODES=[{k:"s0",x:60,y:205},{k:"s1",x:185,y:205},{k:"s2",x:310,y:205},{k:"s3",x:435,y:205},{k:"offen6",x:575,y:205}];
+const C6_ARROWS=[{from:"s0",to:"s1",label:"●"},{from:"s1",to:"s2",label:"▲"},{from:"s2",to:"s3",label:"▲"},{from:"s3",to:"offen6",label:"■"},
+  {from:"s1",to:"s0",label:"andere Taste",bend:50},{from:"s2",to:"s0",label:"andere Taste",bend:120},{from:"s3",to:"s0",label:"andere Taste",bend:190}];
+const C6_KEYS=["●","▲","■","★"];
+function c6next(st,k){const a=C6_ARROWS.find(x=>x.from===st&&x.label===k);if(a)return a.to;const o=C6_ARROWS.find(x=>x.from===st&&x.label==="andere Taste");return o?o.to:st;}
+const c6diag=o=>diagram2(Object.assign({nodes:C6_NODES,arrows:C6_ARROWS,start:"s0",h:300,r:42,startDir:[0,1]},o));
+const keypadHtml=()=>`<div class="keypad">${C6_KEYS.map(k=>`<button class="key" data-key="${k}">${k}</button>`).join("")}</div><div id="padLog" style="text-align:center;font-size:22px;font-weight:900;min-height:30px;margin-top:6px;letter-spacing:6px"></div>`;
+TRY[6]={intro:"Das ist das Codeschloss der Bunkertür. Probier ein paar Tasten!",scene:()=>`<div style="text-align:center;font-size:60px">🔐</div>`,buttons:C6_KEYS.map(k=>k+" drücken"),need:5,
+ press:()=>["Piep! Falsch.","Das Lämpchen blinkt kurz grün … und wieder rot.","Piep! Nichts passiert.","Klick. Die Tür bleibt zu."][Math.floor(Math.random()*4)],
+ outro:"Ohne Plan finden wir den Code nie! Der <b>Schaltplan</b> des Schlosses ist zerrissen. Die zwei Hälften liegen in den lila Kisten am Berg."};
+function openMission6(){startMission(6);}
+RENDER[6]=function(){
+  const st=S.m6;
+  if(st===0){
+    shell(6,"Das ist der Plan des Codeschlosses. Er zeigt, welche Taste das Schloss in welchen Zustand bringt.",
+      c6diag({})+qHtml("q1","Das Schloss ist im Zustand 1 RICHTIG. Du drückst ■. Was passiert?",["Es geht zu 2 RICHTIG.","Es geht zurück zu START.","Die Tür geht auf."]),false);
+    bindQ("q1",1,()=>{setBubble("Richtig! ■ ist hier die falsche Taste. Das Schloss beginnt wieder bei START.","good");enableNext(()=>advance(6));},"Steht ■ an einem Pfeil, der von 1 RICHTIG weggeht?");
+  }
+  else if(st===1){
+    mw.state="s0";mw.log=[];
+    shell(6,"Finde mit dem Plan den richtigen Code und gib ihn ein.",`<div id="dg"></div>${keypadHtml()}`,false);
+    const draw=()=>{document.getElementById("dg").innerHTML=c6diag({active:mw.state});document.getElementById("padLog").textContent=mw.log.join(" ");};draw();
+    document.querySelectorAll("[data-key]").forEach(b=>b.onclick=()=>{if(mw.state==="offen6")return;const k=b.dataset.key;const nx=c6next(mw.state,k);mw.log.push(k);if(mw.log.length>8)mw.log.shift();
+      const back=nx==="s0"&&mw.state!=="s0";mw.state=nx;draw();
+      if(nx==="offen6"){setBubble("Klack! Das Schloss ist <b>OFFEN</b>. Der Code ist ● ▲ ▲ ■.","good");enableNext(()=>advance(6));}
+      else if(back){setBubble("Falsche Taste – zurück zu START. Folge den Pfeilen im Plan!","warn");mw.log=[];setTimeout(draw,500);}
+      else if(nx==="s0")setBubble("Bei START führt nur ein Pfeil weiter. Welche Taste steht daran?","warn");
+      else setBubble("Richtig! Jetzt bist du im Zustand <b>"+NAME2[nx]+"</b>.","");});
+  }
+  else if(st===2){
+    shell(6,"Bei welchem Zustand hat das Schloss sein <b>Ziel erreicht</b>? Klicke auf diesen Kreis, um ihn als Endzustand zu markieren.",`<div id="dg"></div>`,false);
+    const draw=()=>{document.getElementById("dg").innerHTML=c6diag({ends:mw.end?[mw.end]:[]});
+      document.querySelectorAll("#dg .node").forEach(n=>n.onclick=()=>{mw.end=n.dataset.node;draw();
+        if(mw.end==="offen6"){setBubble("Genau! <b>OFFEN</b> ist der Endzustand. Man zeichnet ihn mit einem doppelten Kreis.","good");
+          enableNext(()=>showCard("endzustand",()=>finishMission(6,"plan6",["Geschafft! Die Bunkertür ist offen.","Neu in deinem Handbuch: der <b>Endzustand</b>.","📄 Hol dein <b>Papier-Handbuch</b> und fülle die Seite zu Mission 6 aus.","Im Bunker ist der Aufzug zum Gipfel. Frag deine Lehrkraft nach der Freigabe für Mission 7. Speichere vorher deinen Fortschrittscode!"])));}
+        else{setBubble("Ist die Tür bei <b>"+NAME2[mw.end]+"</b> schon offen?","warn");disableNext();}});};draw();
+  }
+};
+/* ===== 16-mission7.js ===== */
+/* =========================================================
+   MISSION 7 – DER BALLON-START (Gipfel, selbstständig)
+   Lernziel: aus wenigen Bausteinen einen eigenen Automaten entwerfen · Abschluss: Automat oder KI?
+   ========================================================= */
+MCFG[7]={title:"Mission 7 · Der Ballon-Start",steps:["Regeln lesen","Automat bauen","Testen","Automat oder KI?"],step:()=>S.m7,
+ tips:[["Lies Regel 3 noch einmal.","Was muss passieren, bevor das Seil gelöst wird?","Der Brenner macht die Luft im Ballon heiß."],
+  ["Setze die drei Kreise und markiere Start- und Endzustand.","Überlege: Was passiert bei „Brenner an“, wenn der Ballon AM BODEN ist?","Der Ballon braucht einen Zwischenzustand, in dem er aufheizt, bevor das Seil gelöst wird."],
+  ["Führe deinen Ballon mit den Eingaben bis zum Endzustand.","Schau, welcher Kreis gelb leuchtet.","Folge den Pfeilen deines Diagramms."],
+  ["Folgt das Ding nur festen Regeln? Dann ist es ein Automat.","Wurde es mit vielen Beispielen trainiert und kann auf Neues reagieren? Dann ist es eine KI.","Ein Automat macht bei gleicher Eingabe immer das Gleiche."]],
+ tryTips:["Drück die Knöpfe nacheinander.","Fliegt der Ballon los?","Kannst du vorhersagen, was passiert?"]};
+const B7_IN=["Brenner an","Brenner aus","Seil lösen"];
+const B7_RULES=`<div class="rules"><b>📋 Regeln für den Ballon</b><br>1. Der Ballon startet <b>AM BODEN</b>.<br>2. Der Ballon fliegt los, wenn das <b>Seil gelöst</b> wird.<br>3. Das Seil darf erst gelöst werden, wenn der <b>Brenner an</b> ist.<br>4. <b>FLIEGT</b> ist das Ziel – der Endzustand.</div>`;
+function balloonSVG(){return `<svg viewBox="0 0 220 240" style="width:100%;max-width:220px;display:block;margin:auto"><rect width="220" height="240" rx="12" fill="#8fd3ff"/>
+ <rect y="200" width="220" height="40" fill="#eaf4ff"/><g id="blG" style="transition:transform 1.2s"><circle cx="110" cy="90" r="50" fill="#ff595e"/><path d="M60 90 Q110 60 160 90" stroke="#ffd23f" stroke-width="8" fill="none"/>
+ <line x1="80" y1="130" x2="98" y2="172" stroke="#5a3a1e" stroke-width="2"/><line x1="140" y1="130" x2="122" y2="172" stroke="#5a3a1e" stroke-width="2"/>
+ <polygon id="blFlame" points="104,170 116,170 110,148" fill="#ff9f1c" style="opacity:0"/><rect x="96" y="172" width="28" height="22" fill="#8b5e34"/></g>
+ <line id="blRope" x1="124" y1="190" x2="170" y2="204" stroke="#5a3a1e" stroke-width="3"/><rect x="164" y="198" width="14" height="10" fill="#555"/>
+ <text id="blTxt" x="110" y="232" text-anchor="middle" font-size="13" font-weight="800" fill="#10213a">AM BODEN</text></svg>`;}
+function balloonShow(st,flame){const g=document.getElementById("blG");if(!g)return;g.style.transform=st==="fliegt"?"translateY(-70px)":"translateY(0)";
+  document.getElementById("blFlame").style.opacity=(flame||st==="heizt"||st==="fliegt")?1:0;document.getElementById("blRope").style.opacity=st==="fliegt"?0:1;document.getElementById("blTxt").textContent=NAME2[st]||"???";}
+TRY[7]={intro:"Das ist der Heißluftballon. Probier die Steuerung aus!",scene:balloonSVG,buttons:B7_IN.map(t=>"🎈 "+t),need:4,setup:()=>balloonShow("boden"),
+ press:()=>{const f=Math.random()<.5;balloonShow("boden",f);return ["Der Brenner faucht kurz – und geht wieder aus.","Das Seil klemmt.","Nichts passiert.","Der Brenner geht an, obwohl du ihn ausschalten wolltest!"][Math.floor(Math.random()*4)];},
+ outro:"Die Steuerung des Ballons ist völlig kaputt – es gibt gar keinen Bauplan mehr! Diesmal <b>entwirfst du den Automaten selbst</b>. Die Bausteine liegen in der orangen Kiste hier auf dem Gipfel."};
+function openMission7(){startMission(7);}
+// Prüft den selbst gebauten Automaten gegen die Regeln. Gibt einen Hinweis zurück oder null, wenn alles passt.
+function check7(ed){
+  const ks=ed.nodes.map(n=>n.k);
+  if(!ks.includes("boden")||!ks.includes("fliegt"))return "Setze mindestens die Kreise AM BODEN und FLIEGT.";
+  if(ed.start!=="boden")return "Regel 1: Der Ballon startet AM BODEN. Markiere den Startzustand (▶).";
+  if(!ed.ends.includes("fliegt")||ed.ends.length!==1)return "Regel 4: Nur FLIEGT ist der Endzustand (◎).";
+  const into=ed.arrows.filter(a=>a.to==="fliegt");
+  if(!into.length)return "Es führt noch kein Pfeil zu FLIEGT.";
+  if(into.some(a=>a.label!=="Seil lösen"))return "Regel 2: Der Ballon fliegt los, wenn das Seil gelöst wird. Prüfe die Beschriftung der Pfeile zu FLIEGT.";
+  const reach=(skip)=>{const seen=new Set(["boden"]),q=["boden"];while(q.length){const s=q.shift();for(const a of ed.arrows)if(a.from===s&&a.label!==skip&&!seen.has(a.to)){seen.add(a.to);q.push(a.to);}}return seen.has("fliegt");};
+  if(!reach(null))return "Von AM BODEN aus kommt man noch nicht bis FLIEGT. Folge deinen Pfeilen!";
+  if(reach("Brenner an"))return "Regel 3: Bei deinem Automaten kann das Seil gelöst werden, ohne dass der Brenner an ist. Das ist gefährlich!";
+  return null;}
+function finale(){
+  ovBox.dataset.lock="";mode="ui";ov.classList.remove("hidden");balloonFlyT=0;updTask();
+  ovBox.innerHTML=`<div style="text-align:center;padding:10px"><h2 class="title" style="font-size:44px;margin:6px 0">Du hast es geschafft! 🎈</h2>
+   <p style="font-size:20px;line-height:1.5">Der Ballon steigt in den Himmel und bringt dich nach Hause.<br>Du hast alle sieben Automaten der Insel repariert,<br>und jetzt weißt du, wie Automaten funktionieren.</p>
+   <p style="font-size:17px;opacity:.9">Alle zehn Wissenskarten findest du in deinem Handbuch (H).</p>
+   <button class="btn" id="bEnd">Weiter auf der Insel spielen</button></div>`;
+  document.getElementById("bEnd").onclick=()=>{ov.classList.add("hidden");mode="play";updTask();};}
+RENDER[7]=function(){
+  const st=S.m7;
+  if(st===0){
+    shell(7,"Für den Ballon gibt es nur diese Regeln. Daraus baust du gleich deinen eigenen Automaten.",B7_RULES+qHtml("q1","Wann darf das Seil gelöst werden?",["sofort am Anfang","erst wenn der Brenner an ist","nie"]),false);
+    bindQ("q1",1,()=>{setBubble("Richtig. Los geht's!","good");enableNext(()=>advance(7));},"Lies Regel 3.");
+  }
+  else if(st===1){
+    shell(7,"Baue deinen Ballon-Automaten mit den Bausteinen. Halte dich an die Regeln. Dann auf „Prüfen“.",
+      `${B7_RULES}<div id="ed"></div><div style="text-align:center;margin-top:8px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+    const ed=mw.ed=makeEditor(document.getElementById("ed"),{states:["boden","heizt","fliegt"],inputs:B7_IN,start:true,end:true,onChange:()=>disableNext()});
+    document.getElementById("bCheck").onclick=()=>{const p=check7(ed);if(p)return setBubble(p,"warn");
+      S.d7={nodes:ed.nodes,arrows:ed.arrows.map(a=>({from:a.from,to:a.to,label:a.label})),start:ed.start,ends:ed.ends.slice()};autosave();
+      setBubble("Dein Automat hält alle Regeln ein. Super Entwurf!","good");enableNext(()=>advance(7));};
+  }
+  else if(st===2){
+    const D=S.d7||{nodes:[{k:"boden",x:110,y:200},{k:"heizt",x:320,y:90},{k:"fliegt",x:530,y:200}],arrows:[{from:"boden",to:"heizt",label:"Brenner an"},{from:"heizt",to:"boden",label:"Brenner aus"},{from:"heizt",to:"fliegt",label:"Seil lösen"}],start:"boden",ends:["fliegt"]};
+    mw.state=D.start;
+    shell(7,"Teste deinen Automaten: Bring den Ballon in den Himmel!",
+      `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:center"><div style="flex:1 1 380px" id="dg"></div><div style="flex:0 1 210px">${balloonSVG()}</div></div>
+       <div class="row" style="justify-content:center;margin-top:8px">${B7_IN.map((t,i)=>`<button class="btn small ${i%2?'blue':''}" data-in="${i}">${t}</button>`).join("")}</div>`,false);
+    const draw=fl=>{document.getElementById("dg").innerHTML=diagram2(Object.assign({},D,{active:mw.state,flash:fl}));balloonShow(mw.state);};draw();
+    document.querySelectorAll("[data-in]").forEach(b=>b.onclick=()=>{if(mw.state==="fliegt")return;const inp=B7_IN[+b.dataset.in];const r=step2(D.arrows,mw.state,inp);
+      if(!r){setBubble("Kein Pfeil für „"+inp+"“ – der Ballon bleibt <b>"+NAME2[mw.state]+"</b>.","");return;}
+      mw.state=r.to;draw(r.i);
+      if(r.to==="fliegt"){setBubble("Der Ballon <b>FLIEGT</b>! Dein Automat funktioniert.","good");enableNext(()=>advance(7));}
+      else setBubble("Der Ballon ist jetzt <b>"+NAME2[r.to]+"</b>.","");});
+  }
+  else if(st===3){
+    const C=[{t:"Snackautomat",ic:"🍫",z:"a"},{t:"Chatbot, der auf Fragen antwortet",ic:"💬",z:"k"},{t:"Ampel",ic:"🚦",z:"a"},{t:"Handy erkennt Gesichter auf Fotos",ic:"📱",z:"k"},{t:"Codeschloss",ic:"🔐",z:"a"},{t:"Sprachassistent versteht gesprochene Fragen",ic:"🗣️",z:"k"}];
+    shell(7,"Zum Schluss eine wichtige Frage: Was ist ein <b>Automat</b> – und was ist eine <b>KI</b>? Ein Automat folgt nur festen Regeln. Eine KI wurde mit vielen Beispielen trainiert. Sortiere!",
+      `<div class="cards" id="pool">${C.map((c,i)=>`<div class="pic tcard" data-ok="${c.z}" data-id="${i}"><span class="tic">${c.ic}</span>${c.t}</div>`).join("")}</div>
+       <div class="zones"><div class="zone" data-zone="a"><div class="zl">Automat</div><div style="font-size:14px;margin-bottom:6px;color:#1d3557">folgt nur festen Regeln</div><div class="zc"></div></div><div class="zone" data-zone="k"><div class="zl">KI</div><div style="font-size:14px;margin-bottom:6px;color:#1d3557">mit vielen Beispielen trainiert</div><div class="zc"></div></div></div>
+       <div style="text-align:center;margin-top:12px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+    setupDrag({item:".pic",targets:".zone,#pool",slot:z=>z.id==="pool"?z:z.querySelector(".zc")});
+    document.getElementById("bCheck").onclick=()=>{const left=document.querySelectorAll("#pool .pic").length;if(left)return setBubble("Sortiere zuerst alle Karten.","warn");
+      let bad=0;document.querySelectorAll(".zone").forEach(z=>z.querySelectorAll(".pic").forEach(p=>{if(p.dataset.ok!==z.dataset.zone){bad++;p.classList.add("wrong");setTimeout(()=>{p.classList.remove("wrong");document.getElementById("pool").appendChild(p);},700);}}));
+      if(bad)return setBubble(bad+" Karte"+(bad>1?"n sind":" ist")+" noch falsch. Frag dich: Folgt es nur festen Regeln?","warn");
+      setBubble("Richtig sortiert! Dein Ballon ist ein Automat: Er folgt genau den Regeln, die <b>du</b> gebaut hast.","good");
+      enableNext(()=>showCard("ki",()=>finishMission(7,"plan7",["Du hast es geschafft, "+esc(S.name)+"! Dein eigener Automat steuert den Ballon.","Neu in deinem Handbuch: <b>Automat oder KI?</b>","📄 Hol dein <b>Papier-Handbuch</b> und fülle die letzte Seite aus.","Steig ein – der Ballon bringt dich nach Hause! Danke für deine Hilfe auf der Insel!"])));};
+  }
+};
 /* ===== 20-start.js ===== */
 /* =========================================================
    START-MENÜ
@@ -949,18 +1729,18 @@ function renderPicks(){
   document.querySelectorAll("[data-c]").forEach(e=>e.onclick=()=>{pick.col=+e.dataset.c;renderPicks();});
   S={fig:pick.fig,col:pick.col};buildPlayer();S=null;placeMenuChar();}
 function placeMenuChar(){player.position.set(4,0,60);player.rotation.y=0;}
-$("bGo").onclick=()=>{const n=$("inName").value.trim();if(n.length<2){$("inName").style.borderColor="#e63946";$("inName").placeholder="Bitte gib deinen Namen ein";$("inName").focus();return;}
+$("bGo").onclick=()=>{const n=$("inName").value.trim();if(n.length<2){$("inName").style.borderColor="#e63946";$("inName").placeholder="Bitte denk dir einen Fantasienamen aus";$("inName").focus();return;}
   S=newState(n,pick.fig,pick.col);startGame(true);};
 $("bLoadGo").onclick=()=>{try{const o=readCode($("inCode").value);S=Object.assign(newState(o.name,o.fig,o.col),o);startGame(false);}catch(e){$("loadErr").textContent=e.message;}};
 function startGame(fresh){
-  buildPlayer();player.position.set(S.x,groundY(S.x,S.z),S.z);player.rotation.y=S.ry;
-  lid.rotation.x=S.f.chest?-1.9:0;
-  CRATES.forEach((c,i)=>{c.t=-1;c.lid.rotation.x=S.f["k"+(i+1)]?-1.9:0;});
+  buildPlayer();player.position.set(S.x,S.top?TOPY:groundY(S.x,S.z),S.z);player.rotation.y=S.ry;
+  for(const id in CHESTS){const c=CHESTS[id].obj;c.t=-1;c.lid.rotation.x=chestOpen(id)?-1.9:0;}
+  camera.position.set(S.x,(S.top?TOPY:0)+9,S.z+13);
   placeTilda();
   if(S.f.m1done)doorOpen=false;
   $("start").classList.add("hidden");$("hud").classList.remove("hidden");$("player").innerHTML="👤 "+esc(S.name);
   mode="play";updTask();autosave();
-  if(fresh)setTimeout(()=>say("Du",["Uff... Was für ein Sturm! Dein Boot ist kaputt und du bist auf einer fremden Insel gestrandet.","Da vorne steht jemand mit einem gelben Helm. Lauf mit den <b>Pfeiltasten</b> hin und drück <b>E</b>, um zu sprechen."],updTask),400);
+  if(fresh)setTimeout(()=>say("Du",["Uff... Was für ein Sturm! Dein Boot ist kaputt und du bist auf einer fremden Insel gestrandet.","Da vorne steht jemand mit einem gelben Helm. Lauf mit den <b>Pfeiltasten</b> hin und drück <b>E</b>, um zu sprechen.","Gegenstände in der Welt kannst du mit der <b>Maus anklicken</b>. Dann fliegen sie in deinen Rucksack."],updTask),400);
   else toast("Willkommen zurück, "+S.name+"!");
 }
 renderPicks();
@@ -968,7 +1748,7 @@ renderPicks();
 /* =========================================================
    LOOP
    ========================================================= */
-let doorOpen=false,doorX=0,glitchT=0;const clock=new THREE.Clock();
+let doorOpen=false,doorX=0,glitchT=0,balloonFlyT=-1,dbAngle=1.2,dbT=0;const clock=new THREE.Clock();
 const camPos=new THREE.Vector3(),camLook=new THREE.Vector3();let walkT=0;
 function loop(){
   requestAnimationFrame(loop);
@@ -977,22 +1757,37 @@ function loop(){
   const pa=waterGeo.attributes.position.array;for(let i=0;i<pa.length;i+=3){pa[i+1]=Math.sin(wBase[i]*.08+t*1.3)*.25+Math.cos(wBase[i+2]*.07+t)*.2;}waterGeo.attributes.position.needsUpdate=true;
   foam.scale.setScalar(1+Math.sin(t*1.2)*.012);
   clouds.forEach((c,i)=>{c.position.x+=dt*(1+i%3);if(c.position.x>170)c.position.x=-170;});
-  balloon.position.y=20+Math.sin(t)*.4;
+  // Ballon: nach Mission 7 steigt er in den Himmel und kommt danach zurück
+  if(balloonFlyT>=0){balloonFlyT+=dt;balloon.position.y=TOPY+balloonFlyT*balloonFlyT*.6;if(balloonFlyT>14){balloonFlyT=-1;}}
+  else balloon.position.y=TOPY+(S&&S.f.m7done?Math.abs(Math.sin(t*1.5))*.25:0);
+  flame.visible=!!(S&&S.f.m7done)||balloonFlyT>=0||Math.sin(t*7)>.6;flame.scale.y=1+Math.sin(t*20)*.2;
   // Tür
   if(S&&S.f.m1done){lamp.material=M(0x4cd964);}
   else{glitchT-=dt;if(glitchT<0){doorOpen=!doorOpen;glitchT=.15+Math.random()*1.1;}lamp.material=M(Math.sin(t*12)>0?0xff2d2d:0x7a1010);}
   doorX+=((doorOpen?2.7:0)-doorX)*Math.min(1,dt*10);door.position.x=doorX;
   // Kiste
-  for(const c of [chestObj,...CRATES]){if(c.t>=0){c.t+=dt;c.lid.rotation.x=-Math.min(1.9,c.t*4);}}
+  for(const id in CHESTS){const c=CHESTS[id].obj;if(c.t>=0){c.t+=dt;c.lid.rotation.x=-Math.min(1.9,c.t*4);}}
   barrier.visible=!barrierOpen();
+  if(S){for(const id in GATES)GATES[id].g.visible=!zoneOpen(id);updatePickups(t);}
+  const dn=n=>!!(S&&S.f["m"+n+"done"]);
+  // Leuchtturm: kaputt = flackert, repariert = blinkt mit drehendem Lichtstrahl
+  if(dn(3)){const on=Math.sin(t*4)>-.3;lhLamp.material=M(on?0xfff36b:0x9a9060);lhBeam.visible=true;lhBeamPivot.rotation.y=t*.8;}
+  else{const on=Math.random()<.5;lhLamp.material=M(on?0xfff36b:0x555555);lhBeam.visible=Math.random()<.15;lhBeamPivot.rotation.y=Math.random()*6;}
+  // Zugbrücke: kaputt = zufällig hoch/runter, repariert = unten, wenn der Weg zum Hafen frei ist
+  let dbTarget;if(!dn(4)){dbT-=dt;if(dbT<0){dbT=.8+Math.random()*1.6;dbAngle=Math.random()<.5?1.2:0;}dbTarget=dbAngle;}else dbTarget=zoneOpen("hafen")?0:1.2;
+  dbridge.rotation.x+=(dbTarget-dbridge.rotation.x)*Math.min(1,dt*3);dbLamp.material=M(dbridge.rotation.x<.1?0x4cd964:0xff2d2d);
+  // Hafenkran
+  if(dn(5)){craneArm.rotation.y=Math.sin(t*.5)*1.1;craneHook.position.y=Math.sin(t*1)*1.2;}else{craneArm.rotation.y+=(Math.random()-.5)*.2;craneHook.position.y=Math.max(-2.5,Math.min(1.5,craneHook.position.y+(Math.random()-.5)*.5));}
+  // Bunkertür
+  bunkerDoor.position.z+=((dn(6)?2.5:0)-bunkerDoor.position.z)*Math.min(1,dt*3);bunkerLamp.material=M(dn(6)?0x4cd964:(Math.sin(t*6)>0?0xff2d2d:0x7a1010));
   // Snackautomat: blinkt rot, solange er kaputt ist
   snackLamp.material=M(S&&S.f.m2done?0x4cd964:(Math.sin(t*9)>0?0xff2d2d:0x7a1010));
   // Tilda
   placeTilda();
-  tilda.position.y=groundY(TILDA.x,TILDA.z)+Math.abs(Math.sin(t*2))*.06;
+  tilda.position.y=(TILDA.top?TOPY:groundY(TILDA.x,TILDA.z))+Math.abs(Math.sin(t*2))*.06;
   if(S&&player){const dx=player.position.x-TILDA.x,dz=player.position.z-TILDA.z;if(Math.hypot(dx,dz)<10)tilda.rotation.y+=(Math.atan2(dx,dz)-tilda.rotation.y)*.08;tilda.userData.armR.rotation.x=Math.sin(t*3)*.3-.3;}
   if(mode==="menu"){
-    player.rotation.y+=dt*.6;camera.position.set(4,2.4,68.5);camera.lookAt(4,0.4,60);
+    player.rotation.y+=dt*.6;camera.position.set(4,2.0,75.5);camera.lookAt(4,.25,60);
   }else if(player){
     let vx=0,vz=0;
     if(mode==="play"){if(keys["arrowup"]||keys["w"])vz-=1;if(keys["arrowdown"]||keys["s"])vz+=1;if(keys["arrowleft"]||keys["a"])vx-=1;if(keys["arrowright"]||keys["d"])vx+=1;}
@@ -1002,12 +1797,12 @@ function loop(){
       const target=Math.atan2(vx,vz);let d=target-player.rotation.y;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;player.rotation.y+=d*Math.min(1,dt*12);walkT+=dt*11;}
     else walkT*=.85;
     const sw=Math.sin(walkT)*(moving?.7:0);const u=player.userData;u.legL.rotation.x=sw;u.legR.rotation.x=-sw;u.armL.rotation.x=-sw;u.armR.rotation.x=sw;
-    P.y=groundY(P.x,P.z)+(moving?Math.abs(Math.sin(walkT))*.12:0);
+    P.y=(S.top?TOPY:groundY(P.x,P.z))+(moving?Math.abs(Math.sin(walkT))*.12:0);
     S.x=P.x;S.z=P.z;S.ry=player.rotation.y;
-    camPos.set(P.x,P.y+15,P.z+17);camera.position.lerp(camPos,Math.min(1,dt*5));camLook.set(P.x,P.y+1.5,P.z);camera.lookAt(camLook);
+    camPos.set(P.x,P.y+8.5,P.z+12.5);camera.position.lerp(camPos,Math.min(1,dt*5));camLook.set(P.x,P.y+2.4,P.z-2.5);camera.lookAt(camLook);
     sun.position.set(P.x+30,50,P.z+20);sun.target.position.set(P.x,0,P.z);
     // Interaktion
-    near=null;let best=99;for(const i of INTER){if(i.ok&&!i.ok())continue;const d=Math.hypot(P.x-i.x,P.z-i.z);if(d<i.r&&d<best){best=d;near=i;}}
+    near=null;let best=99;for(const i of INTER){if(i.ok&&!i.ok())continue;if(!sameLevel(i))continue;const d=Math.hypot(P.x-i.x,P.z-i.z);if(d<i.r&&d<best){best=d;near=i;}}
     const pr=$("prompt");if(near&&mode==="play"){pr.innerHTML=`<kbd>E</kbd>${lbl(near)}`;pr.classList.remove("hidden");}else pr.classList.add("hidden");
     // Marker
     const tg=currentTarget();marker.visible=true;marker.position.set(tg.x,tg.h+.6+Math.sin(t*3)*.3,tg.z);marker.rotation.y=t*2;

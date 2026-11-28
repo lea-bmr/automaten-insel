@@ -6,15 +6,15 @@ Lernspiel für Informatik Klasse 6 (Realschule NRW): Automaten aus der Lebenswel
 
 ```bash
 node build.js                 # baut index.html aus src/ (keine Abhängigkeiten nötig)
-node tests/durchspielen.js    # spielt Mission 1 + 2 im Headless-Browser komplett durch
+node tests/durchspielen.js    # spielt alle 7 Missionen im Headless-Browser komplett durch
 ```
 
 - **Nach jeder Änderung `node build.js` ausführen und `index.html` mit einchecken.** GitHub Pages liefert `index.html` direkt aus dem Hauptordner von `main` aus.
 - Der Test braucht Playwright mit Chromium (`require('playwright')`). In der Claude-Code-Cloud ist beides vorinstalliert; nicht neu installieren.
-- Der Test prüft: Laufen, Interaktionen, alle Missionsschritte inkl. Fehlerrückmeldungen, Wissenskarten mit Prüffrage, Schranke/Freigabe, keine Konsolenfehler, Fortschrittscode speichern/laden (auch mitten in einer Mission), veränderte Codes werden abgelehnt, **alte Codes aus `tests/alte-codes.json` laden weiterhin**.
-- Headless rendert ohne Grafikkarte nur ca. 5 Bilder/s. Der Test dauert deshalb einige Minuten. Laufen wird mit `walkUntil` zeitunabhängig geprüft.
+- Der Test prüft: Laufen, Aufheben per Mausklick, Tore/Zonen, Aufzug, alle Missionsschritte inkl. Fehlerrückmeldungen, Wissenskarten mit Prüffrage, Schranke/Freigabe, keine Konsolenfehler, Fortschrittscode speichern/laden (auch mitten in einer Mission), veränderte Codes werden abgelehnt, **alte Codes aus `tests/alte-codes.json` laden weiterhin**.
+- Headless rendert ohne Grafikkarte nur ca. 5 Bilder/s. Der Test dauert deshalb ca. 9 Minuten (im Hintergrund starten). Laufen wird mit `walkUntil` zeitunabhängig geprüft; `teleport` setzt Figur und Kamera direkt.
 - Bildschirmfotos zum Anschauen: `SCREENSHOTS=ordner node tests/durchspielen.js`
-- Neue Missionen bekommen eine eigene Funktion im Test (wie `mission1()`, `mission2()`).
+- Jede Mission hat eine eigene Funktion im Test (`mission1()` … `mission7()`).
 
 ## Aufbau
 
@@ -23,24 +23,30 @@ src/index.template.html   HTML-Gerüst (Startmenü, HUD, Dialog, Overlay)
 src/styles.css            gesamte Optik
 src/vendor/three.r149.min.js
 src/js/                   Spielcode, wird in alphabetischer Reihenfolge zu EINEM <script> zusammengefügt
-  01-daten.js             Figuren, Missionen, PW-Hashes, Gegenstände, Wissenskarten
-  02-fortschritt.js       Spielstand, Fortschrittscode, Passwort-Hash
-  03-welt.js              Insel, Gebäude, Kisten, Snackautomat …
-  04-figuren.js           Spielfigur, Tilda, Marker
-  05-steuerung.js         Tastatur, Kollision, Schranke
-  06-story.js             Interaktionen (INTER), Tilda-Dialoge, Aufgabentext + gelbes Ausrufezeichen (currentTarget)
-  07-grafik.js            SVGs: Tilda, Tür, Zustandsdiagramm (diagramSVG)
-  08-oberflaeche.js       Overlays: Inventar, Handbuch, Missionen, Fortschritt, Lehrkraft, Wissenskarte
-  09-mission-bausteine.js gemeinsamer Missionsrahmen (missionShell), Tipp-Knopf, Drag & Drop (setupDrag)
-  10-mission1.js          Mission 1 – Die verrückte Tür
-  11-mission2.js          Mission 2 – Der Snackautomat
+  01-daten.js             Figuren, Missionen, PW-Hashes, Gegenstände (ITEMS), Wissenskarten (CARDS)
+  02-fortschritt.js       Spielstand (newState), Fortschrittscode, Passwort-Hash
+  03-welt.js              Insel und alle Zonen: Strand, Dorf, Leuchtturm, Wald mit Kanal/Zugbrücke, Hafen mit Kran,
+                          Berg mit Bunker, Gipfel mit Ballon; Zäune mit Toren (GATES); Kisten (makeChest, MCHESTS)
+  04-figuren.js           Spielfigur (mit Rucksack), Tilda, placeTilda
+  05-aufheben.js          Kisten-Register (CHESTS), schwebende Gegenstände, Klick in die Welt, Flug in den Rucksack
+  05-steuerung.js         Tastatur, Zonen (zoneOf/zoneOpen/missionOpen), Kollision, Gipfel
+  06-story.js             Missionsdaten (MDEF), Interaktionen (INTER), Tilda-Dialoge, Aufzug, Aufgabentext + Ausrufezeichen
+  07-grafik.js            SVGs: Tilda, Tür, Diagramm für 2 Zustände (diagramSVG, M1/M2), allgemeines Diagramm (diagram2), step2
+  08-oberflaeche.js       Overlays: Rucksack, Handbuch, Missionen, Fortschritt, Lehrkraft, Wissenskarte
+  09-mission-bausteine.js Missionsrahmen (missionShell), Tipp-Knopf, Drag & Drop, Fragen (qHtml/bindQ),
+                          Ausprobieren (openTry), Abschluss (finishMission), Diagramm-Editor (makeEditor)
+  10-mission1.js … 16-mission7.js   eine Datei pro Mission
   20-start.js             Startmenü, Spiel starten/laden
-  99-loop.js              Spielschleife
+  99-loop.js              Spielschleife: Laufen, Kamera, Animationen der Automaten, Tore
 build.js                  Build-Skript
 tests/                    Durchspiel-Test und alte Fortschrittscodes
 ```
 
-Alle Dateien teilen sich einen globalen Gültigkeitsbereich (klassisches Skript, `"use strict"`). Neue Missionen: neue Datei `1N-missionN.js`, Ablauf wie Mission 2 (Konfiguration `MNCFG`, `renderMN()`, Schritt in `S.mN`), Missions-ID in `PLAYABLE` (01-daten.js) eintragen, Interaktion in `INTER` und Aufgabe in `currentTarget()` (06-story.js) ergänzen.
+Alle Dateien teilen sich einen globalen Gültigkeitsbereich (klassisches Skript, `"use strict"`).
+
+So ist eine Mission ab 3 aufgebaut: `MCFG[n]` (Titel, Schritte, je 3 Tipps), `TRY[n]` (kaputter Automat zum Ausprobieren), `RENDER[n]` (zeichnet den aktuellen Schritt `S.mN`), `openMissionN()`. Ort, Texte und Tilda-Standort stehen in `MDEF[n]` (06-story.js), die Kisten mit Teilen in `CHESTS` (05-aufheben.js). Mit `finishMission(n, plan, zeilen)` endet eine Mission.
+
+Ablauf in der Welt (für jede Mission gleich): Zone wird frei (vorige Mission geschafft + Freigabe) → Tilda geht dorthin → Automat ausprobieren (`mNseen`) → Kisten öffnen (E oder anklicken) → Gegenstände anklicken (fliegen in den Rucksack) → reparieren. Aufgabentext und gelbes Ausrufezeichen folgen automatisch aus `currentTarget()`.
 
 ## Zielgruppe und Rahmen
 
@@ -55,10 +61,13 @@ Alle Dateien teilen sich einen globalen Gültigkeitsbereich (klassisches Skript,
 
 - Insel mit Zonen: Strand → Dorf → Wald → Hafen → Berg mit Bunker → Gipfel mit Heißluftballon (Finale). Jeder reparierte Automat öffnet den Weg zur nächsten Zone.
 - Laufen mit Pfeiltasten (WASD auch), E = benutzen, Missionen werden mit der Maus gelöst.
-- Avatar: 4 Figuren × 3 Farben, Name wird eingegeben. Nicht mehr Auswahl.
+- Avatar: 4 Figuren × 3 Farben, ein **Fantasiename** wird eingegeben (Hinweis im Startmenü: keine echten Namen). Nicht mehr Auswahl.
 - Begleitfigur Tilda (Mechanikerin mit gelbem Helm) führt durch die Geschichte und gibt Tipps. Sie steht am Strand und geht ins Dorf, sobald der Weg dorthin frei ist (`placeTilda`).
 - Gelbes Ausrufezeichen über dem nächsten Ziel, Aufgabentext oben links.
-- Inventar (I), Mechaniker-Handbuch mit Wissenskarten (H), Missionsübersicht (M).
+- Rucksack/Inventar (I), Mechaniker-Handbuch mit Wissenskarten (H), Missionsübersicht (M).
+- Gegenstände hebt man selbst auf: Kiste öffnen (E oder anklicken), dann den schwebenden Gegenstand mit der Maus anklicken – er fliegt in den Rucksack.
+- Kamera schräg hinter der Figur (nicht zu sehr von oben). Figuren im detaillierten Comic-Look, Spielfigur mit Rucksack.
+- Zonen sind durch Zäune mit rot-weißen Toren getrennt; der Hafen ist nur über die Zugbrücke erreichbar, der Gipfel nur mit dem Aufzug im Bunker.
 
 ## Aufbau jeder Mission
 
@@ -73,15 +82,15 @@ Alle Dateien teilen sich einen globalen Gültigkeitsbereich (klassisches Skript,
 - Am Ende jeder Mission: Hinweis, die passende Seite im Papier-Handbuch auszufüllen.
 - Gleiche Optik und gleiche Bedienelemente in allen Missionen (`missionShell`, `setupDrag`, `diagramSVG`, `showCard`).
 
-## Hauptmissionen
+## Hauptmissionen (alle umgesetzt)
 
-1. Die verrückte Tür (Strandhütte) – Zustand, Übergang, Startzustand. **FERTIG.**
-2. Der Snackautomat (Dorf) – Eingabe & Ausgabe, ein Automat merkt sich etwas. **FERTIG.**
-3. Das Leuchtturm-Licht – Zustandstabelle ausfüllen.
-4. Die Zugbrücke (Wald) – aus einer Tabelle selbst ein Diagramm zeichnen.
-5. Der Hafenkran – Fehler im Diagramm finden und reparieren.
-6. Das Bunker-Codeschloss (Berg) – Diagramm lesen, richtige Eingabefolge finden, Endzustand.
-7. Der Ballon-Start (Gipfel) – aus wenigen Bausteinen eigenen Automaten entwerfen; Abschluss: Automat oder KI? (Automat folgt nur Regeln).
+1. Die verrückte Tür (Strandhütte) – Zustand, Übergang, Startzustand.
+2. Der Snackautomat (Dorf) – Eingabe & Ausgabe, ein Automat merkt sich etwas.
+3. Das Leuchtturm-Licht – Zustandstabelle ausfüllen. Zustände AUS/AN/BLINKT, Eingaben „Taste drücken“ und „Notfall-Knopf“ (BLINKT + Notfall = bleibt). Schritte: Schaltplan lesen (2 Fragen) → Karte → Tabelle ausfüllen → Startzustand → Testen mit Leuchtturm und Tabelle.
+4. Die Zugbrücke (Wald) – aus einer Tabelle selbst ein Diagramm zeichnen (Editor). Zustände UNTEN/OBEN/GESPERRT (+ Ablenker SCHIFF), 4 Zeilen. Schritte: Tabelle lesen → Diagramm zeichnen → Karte → Testen.
+5. Der Hafenkran – Fehler im Diagramm finden und reparieren. 3 Fehler: Pfeilrichtung, Beschriftung, Startzustand. Schritte: Anleitung lesen → Fehler finden → Karte → Testen.
+6. Das Bunker-Codeschloss (Berg) – Diagramm lesen, Eingabefolge finden (● ▲ ▲ ■), Endzustand OFFEN (Doppelkreis) markieren.
+7. Der Ballon-Start (Gipfel) – aus Bausteinen (AM BODEN, HEIZT, FLIEGT; Brenner an/aus, Seil lösen) eigenen Automaten entwerfen; geprüft werden Regeln, nicht eine feste Lösung (`check7`). Abschluss: Automat oder KI? sortieren + Karte, dann Finale.
 
 ## Wissenskarten (Reihenfolge)
 
@@ -89,7 +98,7 @@ Zustand, Übergang, Startzustand, Eingabe & Ausgabe, Ein Automat merkt sich etwa
 
 Zusätzlich gilt: **Bei einer unpassenden Eingabe bleibt der Automat in seinem Zustand.** (In Mission 2 auf der Karte „Ein Automat merkt sich etwas“.)
 
-Schlüssel in `CARDS`/`CARD_ORDER`: `zustand`, `uebergang`, `start`, `eingabe`, `merken`. Noch nicht gebaute Karten stehen als Platzhalter-Text in `CARD_ORDER`; beim Einbau durch einen neuen Schlüssel ersetzen. Schlüssel nie umbenennen (sie stehen in Fortschrittscodes).
+Schlüssel in `CARDS`/`CARD_ORDER`: `zustand`, `uebergang`, `start`, `eingabe`, `merken`, `tabelle`, `diagramm`, `fehler`, `endzustand`, `ki`. Schlüssel nie umbenennen (sie stehen in Fortschrittscodes).
 
 ## Nebenmissionen (9 Stück, je 3 als Paket freischaltbar)
 
@@ -109,20 +118,19 @@ Schlüssel in `CARDS`/`CARD_ORDER`: `zustand`, `uebergang`, `start`, `eingabe`, 
 - Jederzeit kopierbar über „Fortschritt“. Speichert genaue Position, Blickrichtung, Inventar, Wissenskarten, erledigte Missionen, aktuellen Schritt innerhalb einer Mission und Freigaben.
 - Mit dem Spielernamen verknüpft, mit Prüfsumme (`chk`) gegen Veränderung geschützt. Format: `INSEL-<base64url(JSON)>-<Prüfsumme>`.
 - **Codes aus älteren Versionen müssen nach jedem Update weiter funktionieren. Neue Felder nur ergänzen, nie umbenennen oder entfernen.** Geladen wird mit `Object.assign(newState(...), alterStand)`, fehlende Felder bekommen so ihren Standardwert.
-- Felder: `v` (1 = Prototyp, 2 = ab Mission 2), `name`, `fig`, `col`, `x`, `z`, `ry`, `inv`, `cards`, `f` (Merker: `intro`, `chest`, `m1done`, `m2seen`, `k1`–`k3`, `m2done`), `un` (Freigaben), `m1`, `m2` (Schritt der Mission; 5 = fertig).
+- Felder: `v` (1 = Prototyp, 2 = Mission 2, 3 = alle Missionen), `name`, `fig`, `col`, `x`, `z`, `ry`, `top` (1 = auf dem Gipfel), `inv` (Rucksack), `cards`, `f` (Merker: `intro`, `chest`, `k1`–`k3`, `kiste_<id>`, `g_<gegenstand>` = aufgehoben, `mNseen`, `mNdone`), `un` (Freigaben), `m1`–`m7` (Schritt der Mission), `d4`, `d7` (selbst gezeichnete Diagramme).
+- Alte Codes: Werkzeug/Fetzen, die schon im Rucksack sind, gelten als aufgehoben (`got()`).
 - `tests/alte-codes.json` enthält echte Codes aus dem Prototyp. Nie löschen; bei neuen Versionen gern Codes dazulegen.
 
-## Mission 2 „Der Snackautomat“ (umgesetzt)
+## Mission 2 „Der Snackautomat“ (Details)
 
-- Freigabe: Brücke ins Dorf öffnet sich erst, wenn Mission 1 geschafft und Mission 2 freigegeben ist.
 - Entdecken: Der Automat nimmt Münzen, gibt aber nichts aus oder gibt zufällig Snacks aus.
-- Suchen: Drei Fetzen der Bedienungsanleitung liegen in grünen Kisten im Dorf. Erst mit allen drei startet die Reparatur.
-- Schritt 1: Anleitungsfetzen per Drag & Drop in die richtige Reihenfolge bringen.
-- Schritt 2: Münze einwerfen, Taste drücken, Snack, Wechselgeld per Drag & Drop in EINGABE und AUSGABE sortieren. Wissenskarte „Eingabe & Ausgabe“.
-- Schritt 3: Diagramm mit den Zuständen WARTET und GELD DRIN vervollständigen: Pfeil WARTET → GELD DRIN (Eingabe: Münze einwerfen), Pfeil GELD DRIN → WARTET (Eingabe: Taste drücken, Ausgabe: Snack). Entdecken lassen, dass „Taste drücken“ im Zustand WARTET nichts bewirkt. Wissenskarte „Ein Automat merkt sich etwas“.
-- Schritt 4: Startzustand setzen.
-- Schritt 5: Testen mit Diagramm und animiertem Automaten nebeneinander.
-- Danach: Tilda-Dialog, Hinweis Papier-Handbuch, Aufgabe für Mission 3 („Frag deine Lehrkraft nach der Freigabe“).
+- Suchen: Drei Fetzen der Bedienungsanleitung liegen in grünen Kisten im Dorf.
+- Schritte: Fetzen ordnen → Eingabe/Ausgabe sortieren (Karte) → Diagramm WARTET/GELD DRIN vervollständigen + entdecken, dass „Taste drücken“ in WARTET nichts bewirkt (Karte) → Startzustand → Testen mit animiertem Automaten.
+
+## Nebenmissionen
+
+Noch nicht gebaut (9 Stück, siehe oben). In der Missionsübersicht stehen sie mit „Freigabe durch Lehrkraft“ bzw. „kommt bald“.
 
 ## Arbeitsweise
 

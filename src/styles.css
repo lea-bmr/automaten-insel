@@ -113,3 +113,27 @@ svg text{font-family:"Segoe UI",sans-serif}
 @keyframes snackdrop{0%{transform:translateY(-90px);opacity:0}30%{opacity:1}100%{transform:translateY(0);opacity:1}}
 .sn-coin{animation:coinin .5s forwards}
 @keyframes coinin{0%{transform:translateX(46px);opacity:1}80%{transform:translateX(0);opacity:1}100%{transform:translateX(0);opacity:0}}
+/* Aufheben: Flug in den Rucksack */
+.flyer{position:fixed;z-index:70;font-size:44px;margin:-28px 0 0 -28px;width:56px;height:56px;display:flex;align-items:center;justify-content:center;background:#fff;border:4px solid #ffb703;border-radius:50%;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;transition:transform .8s cubic-bezier(.5,-.3,.6,1),opacity .8s}
+.bump{animation:bump .45s}
+@keyframes bump{0%{transform:skew(-6deg) scale(1)}40%{transform:skew(-6deg) scale(1.25)}100%{transform:skew(-6deg) scale(1)}}
+#nameHint{font-size:14px;opacity:.85;margin-top:4px}
+/* Diagramm-Editor und Tabellen */
+.ed-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.ed-tools .qopt,.labels .qopt.sm{font-size:14px;padding:6px 10px;border-width:2px}
+.qopt.on{border-color:#ff6b00;background:#fff3d6}
+.edl{font-weight:800;font-size:14px;color:#1d3557;min-width:86px}
+.edsvg svg{cursor:crosshair}
+.ztab{border-collapse:collapse;margin:8px auto;font-size:16px}
+.ztab th,.ztab td{border:2px solid #1d3557;padding:6px 12px;text-align:center}
+.ztab th{background:#1d3557;color:#fff}
+.ztab tr.hl td{background:#fff3b0}
+.cell{min-width:96px;border:2px dashed #1d3557;background:#fff;border-radius:8px;padding:5px 8px;font-weight:800;cursor:pointer;font-size:15px}
+.cell.bad{border-color:#e63946;background:#ffe2e2}
+.keypad{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.key{width:64px;height:64px;border-radius:14px;border:4px solid #1d3557;background:#fff;font-size:30px;cursor:pointer;font-weight:900}
+.key:hover{background:#eef4ff}
+.rules{background:#eef4ff;border-radius:10px;padding:8px 14px;margin:0 0 8px;font-size:15px;line-height:1.5}
+.ztab.sm{font-size:14px;margin:4px auto}.ztab.sm th,.ztab.sm td{padding:3px 10px}
+/* Tildas Sprechblase bleibt beim Scrollen im Missionsfenster sichtbar */
+.modal .tilda{position:sticky;top:-20px;z-index:4;background:linear-gradient(#232a6c,#28216c);margin:10px -24px;padding:8px 24px;border-bottom:2px solid rgba(255,255,255,.15)}
