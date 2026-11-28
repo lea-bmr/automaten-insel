@@ -21,7 +21,7 @@ function loop(){
   // Kiste
   for(const id in CHESTS){const c=CHESTS[id].obj;if(c.t>=0){c.t+=dt;c.lid.rotation.x=-Math.min(1.9,c.t*4);}}
   barrier.visible=!barrierOpen();
-  if(S){for(const id in GATES)GATES[id].g.visible=!zoneOpen(id);updatePickups(t);}
+  if(S){for(const id in GATES)GATES[id].g.visible=!zoneOpen(id);updatePickups(t);updateTruhen(t);}
   const dn=n=>!!(S&&S.f["m"+n+"done"]);
   // Leuchtturm: kaputt = flackert, repariert = blinkt mit drehendem Lichtstrahl
   if(dn(3)){const on=Math.sin(t*4)>-.3;lhLamp.material=M(on?0xfff36b:0x9a9060);lhBeam.visible=true;lhBeamPivot.rotation.y=t*.8;}

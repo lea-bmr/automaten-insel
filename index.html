@@ -144,6 +144,14 @@ svg text{font-family:"Segoe UI",sans-serif}
 .ztab.sm{font-size:14px;margin:4px auto}.ztab.sm th,.ztab.sm td{padding:3px 10px}
 /* Tildas Sprechblase bleibt beim Scrollen im Missionsfenster sichtbar */
 .modal .tilda{position:sticky;top:-20px;z-index:4;background:linear-gradient(#232a6c,#28216c);margin:10px -24px;padding:8px 24px;border-bottom:2px solid rgba(255,255,255,.15)}
+/* Nebenmissionen: Geräte-Anzeige */
+.dev{border-radius:18px;background:#e9eef5;border:4px solid #1d3557;padding:14px 10px;text-align:center;transition:background .3s;max-width:200px;margin:auto}
+.devic{font-size:64px;line-height:1.1}
+.devst{font:900 italic 20px sans-serif;color:#1d3557;text-transform:uppercase;margin-top:4px}
+.devout{min-height:24px;font-weight:800;color:#b35c00;margin-top:4px}
+.devout.pop{animation:pop .4s}
+.ed-add{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.ed-add input{width:170px;padding:5px 8px;font-size:15px;border-width:2px}
 </style>
 </head>
 <body>
@@ -641,10 +649,13 @@ function hitAt(e){
   const cs=Object.keys(CHESTS).filter(id=>!chestOpen(id)&&isTop(CHESTS[id])===!!S.top);
   h=ray.intersectObjects(cs.map(id=>CHESTS[id].obj.g),true)[0];
   if(h){let o=h.object;while(o&&!cs.find(id=>CHESTS[id].obj.g===o))o=o.parent;if(o)return {chest:cs.find(id=>CHESTS[id].obj.g===o)};}
+  if(!S.top&&typeof TRUHEN!=="undefined"){h=ray.intersectObjects(TRUHEN.map(T=>T.c.g).concat(TRUHEN.map(T=>T.sp)),true)[0];
+    if(h){let o=h.object;const T=TRUHEN.find(T=>T.sp===o)||(()=>{while(o&&!TRUHEN.find(T=>T.c.g===o))o=o.parent;return o&&TRUHEN.find(T=>T.c.g===o);})();if(T)return {truhe:T};}}
   return null;}
 renderer.domElement.addEventListener("pointermove",e=>{if(mode!=="play"||!S){renderer.domElement.style.cursor="";return;}renderer.domElement.style.cursor=hitAt(e)?"pointer":"";});
 renderer.domElement.addEventListener("click",e=>{if(mode!=="play"||!S)return;const h=hitAt(e);if(!h)return;const P=player.position;
   if(h.pick){if(Math.hypot(P.x-h.pick.x,P.z-h.pick.z)>7)return toast("Geh näher heran, um das aufzuheben.");collect(h.pick);}
+  else if(h.truhe){if(Math.hypot(P.x-h.truhe.m.x,P.z-h.truhe.m.z)>4.5)return toast("Geh näher an die Truhe heran.");useTruhe(h.truhe.m.n);}
   else if(h.chest){const o=CHESTS[h.chest].obj;if(Math.hypot(P.x-o.x,P.z-o.z)>4)return toast("Geh näher an die Kiste heran.");openChest(h.chest);}});
 
 function collect(p){
@@ -910,7 +921,11 @@ function diagram2(o){
   const labels=[];
   o.arrows.forEach((a,i)=>{const A=P[a.from],B=P[a.to];if(!A||!B)return;
     const dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,nx=-uy,ny=ux;
-    const rev=o.arrows.some(b=>b.from===a.to&&b.to===a.from);const bend=a.bend!=null?a.bend:(rev?38:0);
+    const rev=o.arrows.some(b=>b.from===a.to&&b.to===a.from);let bend=a.bend!=null?a.bend:(rev?38:0);
+    // Pfeil würde durch einen anderen Kreis laufen? Dann stärker ausbiegen.
+    if(a.bend==null){const others=o.nodes.filter(n=>n.k!==a.from&&n.k!==a.to);
+      const hits=b=>{const cx2=(A.x+B.x)/2+nx*b,cy2=(A.y+B.y)/2+ny*b;return others.some(n=>[.2,.35,.5,.65,.8].some(t=>{const px=(1-t)*(1-t)*A.x+2*(1-t)*t*cx2+t*t*B.x,py=(1-t)*(1-t)*A.y+2*(1-t)*t*cy2+t*t*B.y;return Math.hypot(px-n.x,py-n.y)<R+8;}));};
+      for(let k=0;k<6&&hits(bend);k++)bend+=bend>=0?45:-45;if(bend===0&&hits(0))bend=45;}
     const mx=(A.x+B.x)/2+nx*bend,my=(A.y+B.y)/2+ny*bend;
     const d1=Math.hypot(mx-A.x,my-A.y)||1,d2=Math.hypot(mx-B.x,my-B.y)||1;
     const sx=A.x+(mx-A.x)/d1*R,sy=A.y+(my-A.y)/d1*R,ex=B.x+(mx-B.x)/d2*(R+3),ey=B.y+(my-B.y)/d2*(R+3);
@@ -920,6 +935,8 @@ function diagram2(o){
     if(a.label){const lx=.25*sx+.5*mx+.25*ex,ly=.25*sy+.5*my+.25*ey;labels.push({i,lx,ly,a,col,bad});}});
   if(o.start&&P[o.start]){const n=P[o.start];let vx=n.x-cx,vy=n.y-cy;const l=Math.hypot(vx,vy);if(l<1){vx=-1;vy=0;}else{vx/=l;vy/=l;}
     if(o.startDir){vx=o.startDir[0];vy=o.startDir[1];}
+    const inside=(x,y)=>x>8&&x<o.w-8&&y>18&&y<o.h-6;
+    if(!inside(n.x+vx*(R+46),n.y+vy*(R+46)))for(const [dx,dy] of [[-1,0],[0,1],[0,-1],[1,0]])if(inside(n.x+dx*(R+46),n.y+dy*(R+46))){vx=dx;vy=dy;break;}
     const x1=n.x+vx*(R+46),y1=n.y+vy*(R+46),x2=n.x+vx*(R+3),y2=n.y+vy*(R+3);
     s+=`<g class="startmark"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.startBad?'#e63946':'#1d3557'}" stroke-width="4.5" marker-end="url(#${o.startBad?'a2r':'a2'})"/><text x="${x1}" y="${y1-8}" text-anchor="middle" font-size="13" font-weight="700" fill="#1d3557">Start</text></g>`;}
   for(const n of o.nodes){const act=o.active===n.k,sel=o.sel===n.k,end=o.ends.includes(n.k);const nm=NAME2[n.k]||n.k;
@@ -950,8 +967,7 @@ function openOv(w){
     MAIN.forEach((m,i)=>{const done=S.f[m.id+"done"];const open=m.id==="m1"||un(m.id);let tag;
       if(done)tag=`<span class="tag t-ok">✓ geschafft</span>`;else if(open&&PLAYABLE.includes(m.id))tag=`<span class="tag t-on">▶ aktiv</span>`;else if(open)tag=`<span class="tag t-soon">freigegeben · kommt bald</span>`;else tag=`<span class="tag t-lock">🔒 Freigabe durch Lehrkraft</span>`;
       h+=`<div class="mrow"><span><b>${i+1}. ${m.t}</b> <span style="opacity:.7">· ${m.o}</span></span>${tag}</div>`;});
-    h+=`<h3 style="margin:14px 0 6px">Nebenmissionen</h3>`;
-    SIDE.forEach((p,i)=>{h+=`<div style="font-weight:800;margin-top:8px">Paket ${i+1} · ${p.lvl} ${un(p.pk)?'<span class="tag t-soon">freigegeben · kommt bald</span>':'<span class="tag t-lock">🔒 Freigabe durch Lehrkraft</span>'}</div>`;p.list.forEach(n=>h+=`<div class="mrow ${un(p.pk)?"":"item locked"}" style="margin-left:14px"><span>⭐ ${n}</span></div>`);});
+    h+=sideOverview();
     showOv(h);}
   if(w==="save"){const code=makeCode();showOv(head("💾 Fortschrittscode")+`<p style="margin-top:0">Kopiere diesen Code und speichere ihn gut (z. B. in einer Datei oder Notiz). Mit dem Code spielst du <b>genau an dieser Stelle</b> weiter.</p><div class="light"><textarea id="codeBox" rows="4" readonly>${code}</textarea></div><div class="row" style="margin-top:12px;justify-content:space-between"><span>Spieler: <b>${esc(S.name)}</b></span><button class="btn" id="bCopy">📋 Code kopieren</button></div>`);
     document.getElementById("bCopy").onclick=()=>copyText(code);document.getElementById("codeBox").onclick=e=>e.target.select();}
@@ -1044,17 +1060,28 @@ function finishMission(n,plan,lines){
 /* ---------- Diagramm-Editor: Kreise setzen, Pfeile ziehen, beschriften (Mission 4 und 7) ----------
    opt: {states:[Schlüssel], inputs:[Eingaben], start:true, end:true, w, h, onChange()} */
 function makeEditor(host,opt){
-  const ed={nodes:[],arrows:[],start:null,ends:[],mode:"arrow",placing:null,sel:null,pending:null,R:44,w:opt.w||640,h:opt.h||330};
+  const ed={nodes:opt.preset?opt.preset.map(n=>Object.assign({},n)):[],arrows:[],start:null,ends:[],mode:"arrow",placing:null,sel:null,pending:null,R:44,w:opt.w||640,h:opt.h||330};
   const msg=(t,c)=>setBubble(t,c||"");
+  // eigene Namen (Nebenmission „Dein eigener Automat“): nur Buchstaben, Ziffern, Leerzeichen
+  const clean=t=>t.replace(/[^A-Za-zÄÖÜäöüß0-9 .\-]/g,"").replace(/\s+/g," ").trim().slice(0,14);
   ed.render=()=>{
     const free=opt.states.filter(k=>!ed.nodes.find(n=>n.k===k));
-    host.innerHTML=`<div class="ed-tools"><span class="edl">Zustände:</span>${free.map(k=>`<button class="qopt ${ed.placing===k?'on':''}" data-place="${k}">◯ ${NAME2[k]}</button>`).join("")||'<span style="opacity:.6">alle gesetzt</span>'}</div>
+    const add=opt.custom?`<div class="ed-add"><span class="edl">Neu:</span><input type="text" id="edNewS" placeholder="Zustand, z. B. ROT" maxlength="14"><button class="qopt" id="edAddS">+ Zustand</button><input type="text" id="edNewI" placeholder="Eingabe, z. B. Knopf" maxlength="14"><button class="qopt" id="edAddI">+ Eingabe</button></div><div class="ed-tools"><span class="edl">Eingaben:</span>${opt.inputs.map(t=>`<span class="tag t-on">${t}</span>`).join(" ")||'<span style="opacity:.6">noch keine</span>'}</div>`:"";
+    host.innerHTML=add+(opt.noPlace?"":`<div class="ed-tools"><span class="edl">Zustände:</span>${free.map(k=>`<button class="qopt ${ed.placing===k?'on':''}" data-place="${k}">◯ ${NAME2[k]}</button>`).join("")||`<span style="opacity:.6">${opt.custom?"lege oben einen neuen Zustand an":"alle gesetzt"}</span>`}</div>`)+`
       <div class="ed-tools"><span class="edl">Werkzeug:</span><button class="qopt ${ed.mode==="arrow"?'on':''}" data-mode="arrow">↗ Pfeil ziehen</button>${opt.start?`<button class="qopt ${ed.mode==="start"?'on':''}" data-mode="start">▶ Startzustand</button>`:""}${opt.end?`<button class="qopt ${ed.mode==="end"?'on':''}" data-mode="end">◎ Endzustand</button>`:""}<button class="qopt ${ed.mode==="del"?'on':''}" data-mode="del">🗑 Löschen</button><button class="qopt" data-reset="1">↺ Neu anfangen</button></div>
       <div class="edsvg">${diagram2({nodes:ed.nodes,arrows:ed.arrows,start:ed.start,ends:ed.ends,sel:ed.sel,w:ed.w,h:ed.h,r:ed.R})}</div><div class="labels" id="edLab"></div>`;
     host.querySelectorAll("[data-place]").forEach(b=>b.onclick=()=>{ed.placing=b.dataset.place;ed.mode="place";ed.sel=null;ed.render();msg("Klicke ins Feld, wo der Kreis <b>"+NAME2[ed.placing]+"</b> hin soll.");});
     host.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{if(ed.pending)return;ed.mode=b.dataset.mode;ed.placing=null;ed.sel=null;ed.render();
       msg({arrow:"Klicke auf den Zustand vorher und dann auf den Zustand nachher.",start:"Klicke auf den Zustand, in dem der Automat beginnt.",end:"Klicke auf den Zustand, der das Ziel ist. Er bekommt einen doppelten Kreis.",del:"Klicke auf einen Kreis oder Pfeil, um ihn zu löschen."}[ed.mode]);});
-    host.querySelector("[data-reset]").onclick=()=>{if(ed.pending)return;ed.nodes=[];ed.arrows=[];ed.start=null;ed.ends=[];ed.sel=null;ed.mode="arrow";ed.render();opt.onChange&&opt.onChange();msg("Alles gelöscht. Fang neu an!");};
+    if(opt.custom){
+      host.querySelector("#edAddS").onclick=()=>{const t=clean(host.querySelector("#edNewS").value).toUpperCase();if(!t)return msg("Tippe zuerst einen Namen für den Zustand ein.","warn");
+        if(Object.keys(NAME2).some(k=>k.startsWith("x")&&NAME2[k]===t&&opt.states.includes(k)))return msg("Diesen Zustand gibt es schon.","warn");
+        if(opt.states.length>=6)return msg("Mehr als 6 Zustände passen nicht aufs Blatt.","warn");
+        const k="x"+(opt.states.length+1);NAME2[k]=t;opt.states.push(k);ed.placing=k;ed.mode="place";ed.render();msg("Klicke ins Feld, wo der Kreis <b>"+t+"</b> hin soll.");};
+      host.querySelector("#edAddI").onclick=()=>{const t=clean(host.querySelector("#edNewI").value);if(!t)return msg("Tippe zuerst eine Eingabe ein.","warn");
+        if(opt.inputs.includes(t))return msg("Diese Eingabe gibt es schon.","warn");if(opt.inputs.length>=5)return msg("Mehr als 5 Eingaben brauchst du nicht.","warn");
+        opt.inputs.push(t);ed.render();msg("Eingabe „"+t+"“ angelegt. Du kannst sie jetzt an Pfeile schreiben.");};}
+    host.querySelector("[data-reset]").onclick=()=>{if(ed.pending)return;ed.nodes=opt.preset?opt.preset.map(n=>Object.assign({},n)):[];ed.arrows=[];ed.start=null;ed.ends=[];ed.sel=null;ed.mode="arrow";ed.render();opt.onChange&&opt.onChange();msg("Alles gelöscht. Fang neu an!");};
     const svg=host.querySelector("svg");
     svg.addEventListener("click",e=>{if(ed.pending)return;
       const nodeEl=e.target.closest(".node"),hitEl=e.target.closest(".hit");
@@ -1066,6 +1093,7 @@ function makeEditor(host,opt){
         ed.nodes.push({k:ed.placing,x:Math.round(x),y:Math.round(y)});ed.placing=null;ed.mode="arrow";ed.render();opt.onChange&&opt.onChange();msg("Kreis gesetzt.");}});
   };
   function nodeClick(k){
+    if(ed.mode==="del"&&opt.preset)return msg("Diese Kreise sind vorgegeben. Lösche nur Pfeile.","warn");
     if(ed.mode==="del"){ed.nodes=ed.nodes.filter(n=>n.k!==k);ed.arrows=ed.arrows.filter(a=>a.from!==k&&a.to!==k);if(ed.start===k)ed.start=null;ed.ends=ed.ends.filter(x=>x!==k);ed.render();opt.onChange&&opt.onChange();return msg("Kreis gelöscht.");}
     if(ed.mode==="start"){ed.start=k;ed.mode="arrow";ed.render();opt.onChange&&opt.onChange();return msg("Startzustand: <b>"+NAME2[k]+"</b>.");}
     if(ed.mode==="end"){ed.ends=ed.ends.includes(k)?ed.ends.filter(x=>x!==k):ed.ends.concat(k);ed.mode="arrow";ed.render();opt.onChange&&opt.onChange();return msg(ed.ends.includes(k)?"<b>"+NAME2[k]+"</b> ist jetzt ein Endzustand.":"Endzustand entfernt.");}
@@ -1075,6 +1103,7 @@ function makeEditor(host,opt){
     if(ed.arrows.find(a=>a.from===ed.sel&&a.to===k)){ed.sel=null;ed.render();return msg("Diesen Pfeil gibt es schon.","warn");}
     ed.pending={from:ed.sel,to:k};ed.arrows.push({from:ed.sel,to:k,label:""});ed.sel=null;ed.render();
     msg("Pfeil von <b>"+NAME2[ed.pending.from]+"</b> nach <b>"+NAME2[k]+"</b>. Welche <b>Eingabe</b> gehört daran?");
+    if(!opt.inputs.length){ed.arrows.pop();ed.pending=null;ed.render();return msg("Lege zuerst oben eine Eingabe an.","warn");}
     const lab=host.querySelector("#edLab");lab.innerHTML=opt.inputs.map(t=>`<button class="qopt">${t}</button>`).join("")+`<button class="qopt" data-cancel="1">✕ Abbrechen</button>`;
     lab.querySelectorAll(".qopt").forEach(b=>b.onclick=()=>{const a=ed.arrows[ed.arrows.length-1];
       if(b.dataset.cancel)ed.arrows.pop();else{if(ed.arrows.some(x=>x!==a&&x.from===a.from&&x.label===b.textContent)){msg("Von <b>"+NAME2[a.from]+"</b> gibt es schon einen Pfeil mit „"+b.textContent+"“. Ein Automat braucht eindeutige Regeln.","warn");return;}a.label=b.textContent;}
@@ -1712,6 +1741,370 @@ RENDER[7]=function(){
       enableNext(()=>showCard("ki",()=>finishMission(7,"plan7",["Du hast es geschafft, "+esc(S.name)+"! Dein eigener Automat steuert den Ballon.","Neu in deinem Handbuch: <b>Automat oder KI?</b>","📄 Hol dein <b>Papier-Handbuch</b> und fülle die letzte Seite aus.","Steig ein – der Ballon bringt dich nach Hause! Danke für deine Hilfe auf der Insel!"])));};
   }
 };
+/* ===== 17-neben.js ===== */
+/* =========================================================
+   NEBENMISSIONEN (9 Stück, 3 Pakete) – Grundgerüst
+   Truhen auf der Insel · Freigabe: Paket durch die Lehrkraft + Hauptmission davor geschafft
+   Kurze Missionen ohne Teilesuche und ohne neue Wissenskarten: Begriffe üben.
+   Merker im Spielstand: S.f.nNdone (N = 1…9)
+   ========================================================= */
+const SIDE_REQ={s1:2,s2:4,s3:6};   // Paket → Hauptmission, die vorher geschafft sein muss
+const sideOpen=pk=>!!S&&un(pk)&&!!S.f["m"+SIDE_REQ[pk]+"done"];
+// n: Nummer · pk: Paket · t: Titel · o: Ort · x,z: Truhe
+const SIDEM=[
+ {n:1,pk:"s1",t:"Der Wasserspender",o:"Dorf",x:-5,z:-29},
+ {n:2,pk:"s1",t:"Die Taschenlampe",o:"Strand",x:6,z:46},
+ {n:3,pk:"s1",t:"Der Ventilator",o:"Dorf",x:18,z:-9},
+ {n:4,pk:"s2",t:"Die Waschmaschine",o:"Leuchtturm",x:46,z:-8},
+ {n:5,pk:"s2",t:"Der Fahrstuhl",o:"Wald",x:-41,z:-9.5},
+ {n:6,pk:"s2",t:"Die Spieluhr",o:"Leuchtturm",x:37,z:-43},
+ {n:7,pk:"s3",t:"Das Fahrradschloss",o:"Hafen",x:-34,z:-45},
+ {n:8,pk:"s3",t:"Der Rätsel-Tresor",o:"Berg",x:-15,z:-55},
+ {n:9,pk:"s3",t:"Dein eigener Automat",o:"Hafen",x:-46,z:-37}];
+const sideDone=n=>!!S.f["n"+n+"done"];
+// Truhen: golden, mit Symbol darüber (🔒 gesperrt · ⭐ verfügbar · ✅ geschafft)
+const TRUHEN=SIDEM.map(m=>{const c=makeChest(m.x,m.z,(m.n*1.7)%6,.95,0xd4a017,0xffc93c);c.g.add(mesh(new THREE.BoxGeometry(.5,.5,.1),0xff595e,0,.55,.66));
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:iconTex("🔒")}));sp.scale.set(1.2,1.2,1.2);sp.position.set(m.x,2.7,m.z);scene.add(sp);
+  return {m,c,sp,state:""};});
+function updateTruhen(t){if(!S)return;for(const T of TRUHEN){const st=sideDone(T.m.n)?"✅":sideOpen(T.m.pk)?"⭐":"🔒";
+  if(st!==T.state){T.state=st;T.sp.material.map=iconTex(st);T.sp.material.needsUpdate=true;}T.sp.visible=!S.top;T.sp.position.y=2.7+Math.sin(t*2+T.m.n)*.15;
+  T.c.lid.rotation.x+=((st==="🔒"?0:-.5)-T.c.lid.rotation.x)*.1;}}
+function useTruhe(n){const m=SIDEM[n-1];const pi=+m.pk[1];
+  if(!sideOpen(m.pk))return say("Tilda",["Das ist eine Schatztruhe mit einer Nebenmission: <b>"+m.t+"</b>.",
+    !un(m.pk)?"Sie ist noch verschlossen. Deine Lehrkraft muss das Nebenmissions-Paket "+pi+" freigeben.":"Schaff zuerst Mission "+SIDE_REQ[m.pk]+". Dann geht die Truhe auf."]);
+  startSide(n);}
+INTER.push(...SIDEM.map(m=>({x:m.x,z:m.z,r:3,l:()=>sideDone(m.n)?"Truhe öffnen (nochmal spielen)":sideOpen(m.pk)?"Truhe öffnen: "+m.t:"Truhe ansehen",a:()=>useTruhe(m.n)})));
+
+/* ---------- Ablauf einer Nebenmission ---------- */
+const SCFG={},SRENDER={};let sw={};   // sw = Arbeitsstand (wird nicht gespeichert, Nebenmissionen sind kurz)
+function startSide(n){ovBox.dataset.lock="1";mode="ui";ov.classList.remove("hidden");tipN=0;sw={step:0,n};SRENDER[n]();}
+function sideNext(){sw.step++;tipN=0;SRENDER[sw.n]();}
+function sshell(bubble,content,canNext,cls){const n=sw.n;missionShell(Object.assign({},SCFG[n],{title:"⭐ Nebenmission · "+SIDEM[n-1].t,step:()=>sw.step}),bubble,content,canNext,cls);}
+function finishSide(n,lines){
+  const first=!sideDone(n);S.f["n"+n+"done"]=1;autosave();ovBox.dataset.lock="";ov.classList.add("hidden");mode="play";
+  banner("⭐ Nebenmission<br>geschafft!");
+  const cnt=SIDEM.filter(m=>sideDone(m.n)).length;
+  setTimeout(()=>say("Tilda",lines.concat(["📄 Trag diesen Automaten auf der Seite „Nebenmissionen“ in dein <b>Papier-Handbuch</b> ein.",first?"Du hast jetzt <b>"+cnt+" von 9</b> Sternen ⭐.":"Gut geübt!"]),updTask),2300);}
+
+/* ---------- Bausteine ---------- */
+// Gerät als einfache Anzeige: großes Symbol + Zustand + Ausgabe
+const devHtml=()=>`<div class="dev"><div class="devic" id="devIc">❔</div><div class="devst" id="devSt">???</div><div class="devout" id="devOut"></div></div>`;
+function devShow(map,st,out){const m=map[st]||{ic:"❔",bg:"#e9eef5"};const ic=document.getElementById("devIc");if(!ic)return;ic.textContent=m.ic;ic.parentNode.style.background=m.bg;
+  document.getElementById("devSt").textContent=NAME2[st]||st||"???";const o=document.getElementById("devOut");o.textContent=out?"➜ "+out:"";if(out){o.classList.remove("pop");void o.offsetWidth;o.classList.add("pop");}}
+// Simulation mit Rückfall-Eingabe (z. B. „andere Zahl“)
+function sstep(arrows,st,inp,fallback){return step2(arrows,st,inp)||(fallback?step2(arrows,st,fallback):null);}
+// 1) Ausprobieren: das kaputte Gerät
+function sideTry(o){
+  const w={n:0,used:{}};
+  sshell(o.intro,`${devHtml()}<div class="row" style="justify-content:center;margin-top:10px">${o.inputs.map((t,i)=>`<button class="btn small ${i%2?'blue':''}" data-try="${i}">${t}</button>`).join("")}</div><div id="tryLog" style="text-align:center;font-weight:800;margin-top:8px;min-height:24px"></div>`,false);
+  devShow(o.dev,o.states[0]);
+  document.querySelectorAll("[data-try]").forEach(b=>b.onclick=()=>{w.n++;w.used[b.dataset.try]=1;const st=o.states[Math.floor(Math.random()*o.states.length)];devShow(o.dev,st,Math.random()<.3&&o.junk?o.junk:"");
+    document.getElementById("tryLog").textContent=["Hä? Das passt doch nicht!","Ganz zufällig …","Das Gerät macht, was es will!"][w.n%3];
+    if(w.n>=4&&Object.keys(w.used).length>=Math.min(2,o.inputs.length)&&!w.ok){w.ok=1;setBubble(o.outro,"good");enableNext(sideNext);}});}
+// 2) Lücken im Diagramm füllen: Pfeile mit gap:true haben ein „?“ – anklicken und Eingabe wählen
+function gapTask(bubble,o,onOk){
+  const arr=o.arrows.map(a=>Object.assign({},a,a.gap?{label:"?",want:a.label}:{}));let sel=null;
+  sshell(bubble,`<div id="dg"></div><div id="lab" class="labels"></div><div style="text-align:center;margin-top:8px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+  const draw=()=>{document.getElementById("dg").innerHTML=diagram2(Object.assign({},o,{arrows:arr,mark:sel!=null?{[sel]:true}:null}));
+    document.querySelectorAll("#dg .hit").forEach(h=>h.onclick=()=>{const i=+h.dataset.arrow;if(!arr[i].gap)return;sel=i;draw();
+      document.getElementById("lab").innerHTML=o.options.map(t=>`<button class="qopt">${t}</button>`).join("");
+      document.querySelectorAll("#lab .qopt").forEach(b=>b.onclick=()=>{arr[sel].label=b.textContent;arr[sel].bad=false;sel=null;document.getElementById("lab").innerHTML="";disableNext();draw();});});};
+  draw();
+  document.getElementById("bCheck").onclick=()=>{if(arr.some(a=>a.label==="?"))return setBubble("Es sind noch Lücken mit „?“ frei. Klicke auf ein „?“ und wähle eine Eingabe.","warn");
+    let bad=0;arr.forEach(a=>{if(a.gap){a.bad=a.label!==a.want;if(a.bad)bad++;}});draw();
+    if(bad)return setBubble(bad>1?bad+" Lücken stimmen noch nicht (rot). Klicke darauf und wähle neu.":"1 Lücke stimmt noch nicht (rot). Klicke darauf und wähle neu.","warn");
+    setBubble(o.okText||"Alle Lücken richtig gefüllt!","good");enableNext(onOk);};}
+// 3) Zustandstabelle ausfüllen (Klick wechselt den Zustand im Feld)
+function tableTask(bubble,o,onOk){
+  const cells=o.rows.map(()=>null);let bad=null;
+  sshell(bubble,`<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:center"><div style="flex:1 1 300px;max-width:400px">${diagram2(o.diag)}</div><div id="tab" style="flex:1 1 360px"></div></div><div style="text-align:center;margin-top:8px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+  const draw=()=>{document.getElementById("tab").innerHTML=tableHtml(o.rows,(r,i)=>`<button class="cell ${bad&&bad[i]?'bad':''}" data-cell="${i}">${cells[i]?NAME2[cells[i]]:"?"}</button>`);
+    document.querySelectorAll("#tab [data-cell]").forEach(b=>b.onclick=()=>{const i=+b.dataset.cell;cells[i]=o.states[(o.states.indexOf(cells[i])+1)%o.states.length];if(bad)bad[i]=false;disableNext();draw();});};
+  draw();
+  document.getElementById("bCheck").onclick=()=>{if(cells.some(c=>!c))return setBubble("Es sind noch Felder mit „?“ frei.","warn");
+    bad=o.rows.map((r,i)=>cells[i]!==o.next(r[0],r[1]));const n=bad.filter(Boolean).length;draw();
+    if(n)return setBubble(n>1?n+" Felder stimmen noch nicht (rot).":"1 Feld stimmt noch nicht (rot).","warn");
+    setBubble("Die Tabelle ist richtig!","good");enableNext(onOk);};}
+// 4) Reihenfolge: Karten in nummerierte Felder ziehen
+function orderTask(bubble,o,onOk){
+  const shown=o.shuffle.map(i=>({i,t:o.items[i]}));
+  sshell(bubble,`${o.top||""}<div class="cards" id="pool" style="min-height:70px">${shown.map(c=>`<div class="fetzen" data-id="o${c.i}">${c.t}</div>`).join("")}</div>
+    <div class="slots">${o.items.map((t,n)=>`<div class="slotrow"><span class="slotnr">${n+1}.</span><div class="slot" data-pos="o${n}"></div></div>`).join("")}</div><div style="text-align:center;margin-top:10px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+  setupDrag({item:".fetzen",targets:".slot,#pool",drop:(card,z)=>{if(z.classList.contains("slot")){const old=z.querySelector(".fetzen");if(old&&old!==card)document.getElementById("pool").appendChild(old);}z.appendChild(card);}});
+  document.getElementById("bCheck").onclick=()=>{if(document.querySelectorAll("#pool .fetzen").length)return setBubble("Leg zuerst alle Karten in die Felder.","warn");
+    let bad=0;document.querySelectorAll(".slot").forEach(z=>{const c=z.querySelector(".fetzen");if(c.dataset.id!==z.dataset.pos){bad++;c.classList.add("wrong");setTimeout(()=>{c.classList.remove("wrong");document.getElementById("pool").appendChild(c);},700);}});
+    if(bad)return setBubble(bad>1?bad+" Karten liegen falsch. Ich lege sie zurück.":"1 Karte liegt falsch. Ich lege sie zurück.","warn");
+    setBubble(o.okText||"Richtige Reihenfolge!","good");enableNext(onOk);};}
+// 5) Testen: Diagramm + Gerät nebeneinander, Ziel in o.goal(w)
+function testTask(bubble,o,onDone){
+  const w={state:o.diag.start,seen:{[o.diag.start]:1},stay:0,outs:0,n:0,back:0};
+  sshell(bubble,`<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:center"><div style="flex:1 1 380px" id="dg"></div><div style="flex:0 1 200px">${devHtml()}</div></div>
+    <div class="row" style="justify-content:center;margin-top:8px">${o.inputs.map((t,i)=>`<button class="btn small ${i%2?'blue':''}" data-in="${i}">${t}</button>`).join("")}</div><div id="stat" style="text-align:center;font-weight:800;margin-top:6px"></div>`,false);
+  const draw=(fl,out)=>{document.getElementById("dg").innerHTML=diagram2(Object.assign({},o.diag,{active:w.state,flash:fl}));devShow(o.dev,w.state,out);document.getElementById("stat").textContent=o.stat(w);};draw();
+  document.querySelectorAll("[data-in]").forEach(b=>b.onclick=()=>{const inp=o.inputs[+b.dataset.in];const r=sstep(o.diag.arrows,w.state,inp,o.fallback);w.n++;
+    if(!r){w.stay++;draw();setBubble("Für „"+inp+"“ gibt es hier keinen Pfeil. Der Automat bleibt <b>"+(NAME2[w.state]||w.state)+"</b>.","");}
+    else{if(r.to===o.diag.start&&w.state!==o.diag.start)w.back++;w.state=r.to;w.seen[r.to]=1;if(r.out)w.outs++;draw(r.i,r.out);setBubble("Jetzt: <b>"+(NAME2[r.to]||r.to)+"</b>"+(r.out?" – Ausgabe: "+r.out:"")+".","");}
+    if(o.goal(w)&&!w.ok){w.ok=1;setBubble(o.okText||"Alles funktioniert!","good");const nb=document.getElementById("bNext");nb.textContent="⭐ Fertig";enableNext(onDone);}});}
+// Diagramm-Editor-Ergebnis mit Ziel vergleichen (Kreise, Pfeile, Start, Endzustände)
+function checkDesign(ed,want){
+  const ks=ed.nodes.map(n=>n.k);const wk=[...new Set(want.arrows.flatMap(a=>[a.from,a.to]))];
+  const extra=ks.filter(k=>!wk.includes(k));if(extra.length)return "Der Kreis <b>"+NAME2[extra[0]]+"</b> ist kein Zustand dieses Automaten. Lösch ihn (🗑).";
+  const miss=wk.filter(k=>!ks.includes(k)).length;if(miss)return miss>1?"Es fehlen noch "+miss+" Zustände.":"Es fehlt noch ein Zustand.";
+  let bad=0;ed.arrows.forEach(a=>{a.bad=!want.arrows.some(c=>c.from===a.from&&c.to===a.to&&c.label===a.label);if(a.bad)bad++;});
+  if(bad){ed.render();return bad>1?bad+" Pfeile passen nicht (rot). Klick darauf, um sie zu löschen.":"1 Pfeil passt nicht (rot). Klick darauf, um ihn zu löschen.";}
+  const missA=want.arrows.length-ed.arrows.length;if(missA>0)return missA>1?"Es fehlen noch "+missA+" Pfeile.":"Es fehlt noch ein Pfeil.";
+  if(ed.start!==want.start)return ed.start?"Der Startzustand stimmt noch nicht.":"Markiere noch den Startzustand (▶).";
+  const we=want.ends||[];if(we.length&&(ed.ends.length!==we.length||!we.every(k=>ed.ends.includes(k))))return "Der Endzustand stimmt noch nicht (◎).";
+  return null;}
+// Missionsübersicht: Abschnitt Nebenmissionen
+function sideOverview(){
+  const cnt=SIDEM.filter(m=>sideDone(m.n)).length;
+  let h=`<h3 style="margin:14px 0 6px">Nebenmissionen <span class="tag t-on">⭐ ${cnt} / 9</span></h3><div style="font-size:14px;opacity:.85;margin-bottom:4px">Freiwillig! Sie liegen in goldenen Truhen auf der Insel.</div>`;
+  SIDE.forEach((p,i)=>{const open=sideOpen(p.pk);
+    h+=`<div style="font-weight:800;margin-top:8px">Paket ${i+1} · ${p.lvl} ${open?'<span class="tag t-on">freigegeben</span>':un(p.pk)?`<span class="tag t-lock">erst nach Mission ${SIDE_REQ[p.pk]}</span>`:'<span class="tag t-lock">🔒 Freigabe durch Lehrkraft</span>'}</div>`;
+    SIDEM.filter(m=>m.pk===p.pk).forEach(m=>{h+=`<div class="mrow ${open?"":"item locked"}" style="margin-left:14px"><span>⭐ ${m.t} <span style="opacity:.7">· Truhe: ${m.o}</span></span>${sideDone(m.n)?'<span class="tag t-ok">✓ geschafft</span>':open?'<span class="tag t-on">▶ offen</span>':""}</div>`;});});
+  return h;}
+/* ===== 18a-neben-leicht.js ===== */
+/* =========================================================
+   NEBENMISSIONEN PAKET 1 – leicht (nach Mission 2), eng begleitet
+   ========================================================= */
+Object.assign(NAME2,{wbereit:"BEREIT",wzapft:"ZAPFT",taus:"AUS",thell:"HELL",tblink:"BLINKT",vaus:"AUS",v1:"STUFE 1",v2:"STUFE 2"});
+
+/* ---------- 1 · Der Wasserspender ---------- */
+const N1_DEV={wbereit:{ic:"🚰",bg:"#e3f4ff"},wzapft:{ic:"💧",bg:"#9fe0ff"}};
+const N1_DIAG={nodes:[{k:"wbereit",x:150,y:165},{k:"wzapft",x:490,y:165}],start:"wbereit",
+  arrows:[{from:"wbereit",to:"wzapft",label:"Knopf drücken",out:"Wasser",gap:true},{from:"wzapft",to:"wbereit",label:"Knopf loslassen",gap:true}]};
+SCFG[1]={steps:["Ausprobieren","Sortieren","Lücken füllen","Testen"],
+ tips:[["Drück beide Knöpfe ein paar Mal.","Passiert immer das Gleiche?","Achte darauf, wann Wasser kommt."],
+  ["Frag dich bei jeder Karte: Mache ich das – oder kommt es heraus?","Eine Eingabe machst du selbst.","Wasser kommt aus dem Spender heraus."],
+  ["Klicke auf ein „?“ am Pfeil.","Wodurch fängt das Wasser an zu laufen?","Und wodurch hört es wieder auf?"],
+  ["Lass zweimal Wasser laufen.","Drück auch einmal „Knopf loslassen“, wenn gar kein Wasser läuft.","Schau, welcher Kreis gelb leuchtet."]]};
+SRENDER[1]=function(){const s=sw.step;
+  if(s===0)sideTry({intro:"Das ist der Wasserspender vom Dorf. Er ist kaputt! Probier die Knöpfe aus.",inputs:["Knopf drücken","Knopf loslassen"],states:["wbereit","wzapft"],dev:N1_DEV,junk:"Wasser",
+    outro:"Mal läuft Wasser, wenn du loslässt, mal nicht, wenn du drückst. Er hat seine Regeln vergessen. Reparieren wir ihn!"});
+  else if(s===1){const C=[{t:"Wasser",ic:"💧",z:"aus"},{t:"Knopf drücken",ic:"👇",z:"ein"},{t:"Knopf loslassen",ic:"☝️",z:"ein"}];
+    sshell("Was ist eine <b>Eingabe</b>, was ist eine <b>Ausgabe</b>? Zieh die Karten in die Kreise.",
+      `<div class="cards" id="pool">${C.map((c,i)=>`<div class="pic tcard" data-ok="${c.z}" data-id="${i}"><span class="tic">${c.ic}</span>${c.t}</div>`).join("")}</div>
+       <div class="zones"><div class="zone" data-zone="ein"><div class="zl">Eingabe</div><div class="zc"></div></div><div class="zone" data-zone="aus"><div class="zl">Ausgabe</div><div class="zc"></div></div></div>
+       <div style="text-align:center;margin-top:12px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+    setupDrag({item:".pic",targets:".zone,#pool",slot:z=>z.id==="pool"?z:z.querySelector(".zc")});
+    document.getElementById("bCheck").onclick=()=>{if(document.querySelectorAll("#pool .pic").length)return setBubble("Sortiere zuerst alle Karten.","warn");
+      let bad=0;document.querySelectorAll(".zone").forEach(z=>z.querySelectorAll(".pic").forEach(p=>{if(p.dataset.ok!==z.dataset.zone){bad++;p.classList.add("wrong");setTimeout(()=>{p.classList.remove("wrong");document.getElementById("pool").appendChild(p);},700);}}));
+      if(bad)return setBubble("Noch nicht ganz. Ich lege die falschen Karten zurück.","warn");
+      setBubble("Richtig! Die Knöpfe sind Eingaben, das Wasser ist die Ausgabe.","good");enableNext(sideNext);};}
+  else if(s===2)gapTask("Im Bauplan fehlen die Eingaben. Klicke auf ein <b>„?“</b> und wähle die richtige Eingabe.",Object.assign({},N1_DIAG,{options:["Knopf drücken","Knopf loslassen","Wasser"],okText:"Super! Wasser ist eine Ausgabe – deshalb steht es unter dem Pfeil, nicht als Eingabe."}),sideNext);
+  else testTask("Teste den Wasserspender! Lass <b>zweimal</b> Wasser laufen und drück einmal „Knopf loslassen“, wenn gar kein Wasser läuft.",
+    {diag:N1_DIAG,dev:N1_DEV,inputs:["Knopf drücken","Knopf loslassen"],goal:w=>w.outs>=2&&w.stay>=1,stat:w=>`💧 Wasser: ${Math.min(w.outs,2)}/2 · Eingabe ohne Pfeil: ${w.stay?"✓":"–"}`,okText:"Der Wasserspender funktioniert!"},
+    ()=>finishSide(1,["Prima! Der Wasserspender gibt nur noch Wasser, wenn du drückst."]));
+};
+
+/* ---------- 2 · Die Taschenlampe ---------- */
+const N2_DEV={taus:{ic:"🔦",bg:"#d9dde5"},thell:{ic:"💡",bg:"#fff6a0"},tblink:{ic:"✨",bg:"#ffe38a"}};
+const N2_NODES=[{k:"taus",x:110,y:230},{k:"thell",x:320,y:80},{k:"tblink",x:530,y:230}];
+const N2_ARROWS=[{from:"taus",to:"thell",label:"Knopf drücken"},{from:"thell",to:"tblink",label:"Knopf drücken"},{from:"tblink",to:"taus",label:"Knopf drücken"}];
+SCFG[2]={steps:["Ausprobieren","Pfeile zeichnen","Startzustand","Testen"],
+ tips:[["Drück den Knopf mehrmals.","Kommt immer der gleiche Zustand als Nächstes?","Lies die Anleitung im nächsten Schritt genau."],
+  ["Klicke zuerst auf den Zustand vorher, dann auf den Zustand nachher.","Einmal drücken: AUS → HELL. Und dann?","Du brauchst 3 Pfeile. Alle heißen „Knopf drücken“."],
+  ["Wie ist eine Taschenlampe, wenn man sie aus der Schublade holt?","Sie leuchtet noch nicht.","Klicke auf AUS."],
+  ["Drück den Knopf so oft, bis du jeden Zustand gesehen hast.","Der gelbe Kreis zeigt den Zustand.","Nach BLINKT kommt wieder AUS."]]};
+const N2_ANL=`<div class="rules"><b>🔦 Anleitung:</b> Die Taschenlampe hat einen Knopf. Einmal drücken: <b>HELL</b>. Noch einmal drücken: <b>BLINKT</b>. Noch einmal drücken: wieder <b>AUS</b>.</div>`;
+SRENDER[2]=function(){const s=sw.step;
+  if(s===0)sideTry({intro:"Die Taschenlampe am Strand flackert wild. Drück den Knopf!",inputs:["Knopf drücken"],states:["taus","thell","tblink"],dev:N2_DEV,
+    outro:"Sie springt einfach irgendwohin! Zeichnen wir ihr einen neuen Bauplan."});
+  else if(s===1){sshell("Lies die Anleitung und zeichne die <b>Pfeile</b>: Klicke auf den Zustand vorher, dann auf den Zustand nachher.",`${N2_ANL}<div id="ed"></div><div style="text-align:center;margin-top:8px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+    const ed=makeEditor(document.getElementById("ed"),{states:["taus","thell","tblink"],preset:N2_NODES,noPlace:true,inputs:["Knopf drücken"],start:false,end:false,onChange:()=>disableNext()});
+    document.getElementById("bCheck").onclick=()=>{const p=checkDesign(ed,{arrows:N2_ARROWS,start:null});if(p&&!p.includes("Startzustand"))return setBubble(p,"warn");
+      setBubble("Alle drei Pfeile stimmen! Ein Knopf – und trotzdem drei Zustände.","good");enableNext(sideNext);};}
+  else if(s===2){sshell("In welchem Zustand <b>startet</b> die Taschenlampe? Klicke auf den Kreis.",`<div id="dg"></div>`,false);let st=null;
+    const draw=()=>{document.getElementById("dg").innerHTML=diagram2({nodes:N2_NODES,arrows:N2_ARROWS,start:st});
+      document.querySelectorAll("#dg .node").forEach(n=>n.onclick=()=>{st=n.dataset.node;draw();if(st==="taus"){setBubble("Genau, sie startet <b>AUS</b>.","good");enableNext(sideNext);}else{setBubble("Leuchtet eine Taschenlampe schon, bevor man drückt?","warn");disableNext();}});};draw();}
+  else testTask("Teste die Taschenlampe: Drück den Knopf, bis du jeden Zustand gesehen hast.",
+    {diag:{nodes:N2_NODES,arrows:N2_ARROWS,start:"taus"},dev:N2_DEV,inputs:["Knopf drücken"],goal:w=>Object.keys(w.seen).length===3&&w.n>=3,stat:w=>`Zustände gesehen: ${Object.keys(w.seen).length}/3`,okText:"Die Taschenlampe funktioniert!"},
+    ()=>finishSide(2,["Super! Die Taschenlampe macht wieder genau das, was in der Anleitung steht."]));
+};
+
+/* ---------- 3 · Der Ventilator ---------- */
+const N3_DEV={vaus:{ic:"⭕",bg:"#d9dde5"},v1:{ic:"🌀",bg:"#d6f5ff"},v2:{ic:"🌪️",bg:"#9fe0ff"}};
+const N3_DIAG={nodes:[{k:"vaus",x:100,y:165},{k:"v1",x:320,y:165},{k:"v2",x:540,y:165}],start:"vaus",
+  arrows:[{from:"vaus",to:"v1",label:"Plus",gap:true},{from:"v1",to:"v2",label:"Plus",gap:true},{from:"v2",to:"v1",label:"Minus",gap:true},{from:"v1",to:"vaus",label:"Minus",gap:true}]};
+const N3_PLAIN=Object.assign({},N3_DIAG,{arrows:N3_DIAG.arrows.map(a=>({from:a.from,to:a.to,label:a.label}))});
+SCFG[3]={steps:["Ausprobieren","Lücken füllen","Nachdenken","Testen"],
+ tips:[["Drück Plus und Minus.","Wird der Ventilator immer schneller, wenn du Plus drückst?","Hier stimmt etwas nicht."],
+  ["Mit Plus wird der Ventilator schneller.","Mit Minus wird er langsamer.","Pfeile nach rechts: schneller. Pfeile nach links: langsamer."],
+  ["Gibt es eine STUFE 3 im Diagramm?","Wenn es keinen passenden Pfeil gibt, bleibt der Automat im Zustand.","Schau bei STUFE 2 und bei AUS nach."],
+  ["Bring den Ventilator in jeden Zustand.","Drück auch einmal Plus bei STUFE 2.","Oder Minus bei AUS."]]};
+SRENDER[3]=function(){const s=sw.step;
+  if(s===0)sideTry({intro:"Puh, ist das heiß! Aber der Ventilator spinnt. Probier die Knöpfe aus.",inputs:["Plus","Minus"],states:["vaus","v1","v2"],dev:N3_DEV,
+    outro:"Plus macht ihn manchmal langsamer, Minus manchmal schneller. Wir reparieren seinen Bauplan."});
+  else if(s===1)gapTask("Fülle die Lücken: An jeden Pfeil gehört <b>Plus</b> oder <b>Minus</b>.",Object.assign({},N3_DIAG,{options:["Plus","Minus"],okText:"Richtig! Plus macht schneller, Minus langsamer."}),sideNext);
+  else if(s===2){sshell("Jetzt wird's knifflig. Schau genau ins Diagramm!",diagram2(N3_PLAIN)+qHtml("q1","Der Ventilator ist auf STUFE 2. Du drückst Plus. Was passiert?",["Er geht auf STUFE 3.","Er bleibt auf STUFE 2.","Er geht AUS."])+`<div id="q2w" class="hidden">${qHtml("q2","Der Ventilator ist AUS. Du drückst Minus. Was passiert?",["Er bleibt AUS.","Er geht auf STUFE 1.","Er geht auf STUFE 2."])}</div>`,false);
+    {bindQ("q1",1,()=>{setBubble("Genau! Es gibt keinen Pfeil – der Ventilator <b>bleibt</b> auf STUFE 2.","good");document.getElementById("q2w").classList.remove("hidden");},"Gibt es im Diagramm eine STUFE 3? Gibt es bei STUFE 2 einen Pfeil mit Plus?");
+      bindQ("q2",0,()=>{setBubble("Richtig! Bei einer unpassenden Eingabe bleibt der Automat in seinem Zustand.","good");enableNext(sideNext);},"Gibt es bei AUS einen Pfeil mit Minus?");}}
+  else testTask("Teste den Ventilator: Bring ihn in <b>jeden Zustand</b> und probier eine Eingabe, für die es keinen Pfeil gibt.",
+      {diag:N3_PLAIN,dev:N3_DEV,inputs:["Plus","Minus"],goal:w=>Object.keys(w.seen).length===3&&w.stay>=1,stat:w=>`Zustände: ${Object.keys(w.seen).length}/3 · Eingabe ohne Pfeil: ${w.stay?"✓":"–"}`,okText:"Der Ventilator läuft perfekt!"},
+      ()=>finishSide(3,["Herrlich kühl! Der Ventilator folgt wieder seinen Regeln."]));
+};
+/* ===== 18b-neben-mittel.js ===== */
+/* =========================================================
+   NEBENMISSIONEN PAKET 2 – mittel (nach Mission 4)
+   ========================================================= */
+Object.assign(NAME2,{mbereit:"BEREIT",mwasch:"WASCHEN",mschleu:"SCHLEUDERN",mfertig:"FERTIG",f0:"EG",f1:"1. STOCK",f2:"2. STOCK",ftuer:"TÜR",szu:"ZU",sspielt:"SPIELT",spause:"PAUSE"});
+
+/* ---------- 4 · Die Waschmaschine ---------- */
+const N4_DEV={mbereit:{ic:"🧺",bg:"#e9eef5"},mwasch:{ic:"🫧",bg:"#cdeeff"},mschleu:{ic:"🌀",bg:"#9fe0ff"},mfertig:{ic:"👕",bg:"#d9ffe2"}};
+const N4_DIAG={nodes:[{k:"mbereit",x:110,y:85},{k:"mwasch",x:530,y:85},{k:"mschleu",x:530,y:250},{k:"mfertig",x:110,y:250}],start:"mbereit",
+  arrows:[{from:"mbereit",to:"mwasch",label:"Start"},{from:"mwasch",to:"mschleu",label:"Zeit um"},{from:"mschleu",to:"mfertig",label:"Zeit um"},{from:"mfertig",to:"mbereit",label:"Tür auf",out:"saubere Wäsche"}]};
+const N4_ROWS=[["mbereit","Start"],["mwasch","Zeit um"],["mschleu","Zeit um"],["mfertig","Tür auf"],["mwasch","Tür auf"],["mbereit","Zeit um"]];
+const n4next=(st,inp)=>{const r=step2(N4_DIAG.arrows,st,inp);return r?r.to:st;};
+SCFG[4]={steps:["Ausprobieren","Plan lesen","Tabelle ausfüllen","Testen"],
+ tips:[["Drück die Knöpfe nacheinander.","Wäscht die Maschine in der richtigen Reihenfolge?","Was ist falsch daran?"],
+  ["Such den Kreis WASCHEN.","Welcher Pfeil führt von WASCHEN weg?","Was steht an diesem Pfeil?"],
+  ["Jede Zeile ist ein Pfeil – oder es gibt keinen Pfeil.","Kein passender Pfeil? Dann bleibt die Maschine im gleichen Zustand.","Während des Waschens bleibt die Tür zu."],
+  ["Wasch einmal Wäsche bis zum Ende.","Am Ende brauchst du „Tür auf“.","Probier auch eine Eingabe ohne Pfeil."]]};
+SRENDER[4]=function(){const s=sw.step;
+  if(s===0)sideTry({intro:"Die Waschmaschine am Leuchtturm ist kaputt. Probier sie aus!",inputs:["Start","Zeit um","Tür auf"],states:["mbereit","mwasch","mschleu","mfertig"],dev:N4_DEV,junk:"nasse Wäsche",
+    outro:"Sie schleudert, bevor sie wäscht, und die Tür geht mittendrin auf! Wir schreiben ihr eine neue Zustandstabelle."});
+  else if(s===1){sshell("Das ist der Plan der Waschmaschine. Lies ihn genau.",diagram2(N4_DIAG)+qHtml("q1","Die Maschine WÄSCHT. Was muss passieren, damit sie SCHLEUDERT?",["Start drücken","Die Zeit ist um.","Tür auf"]),false);
+    bindQ("q1",1,()=>{setBubble("Richtig: <b>Zeit um</b>.","good");enableNext(sideNext);},"Folge dem Pfeil, der von WASCHEN weggeht.");}
+  else if(s===2)tableTask("Übertrage den Plan in die <b>Zustandstabelle</b>. Achtung: Bei zwei Zeilen gibt es keinen Pfeil!",{rows:N4_ROWS,states:["mbereit","mwasch","mschleu","mfertig"],next:n4next,diag:N4_DIAG},sideNext);
+  else testTask("Teste die Maschine: Wasch einmal Wäsche bis zum Ende und hol sie heraus. Probier auch eine Eingabe ohne Pfeil.",
+    {diag:N4_DIAG,dev:N4_DEV,inputs:["Start","Zeit um","Tür auf"],goal:w=>w.outs>=1&&w.stay>=1,stat:w=>`👕 Wäsche fertig: ${w.outs?"✓":"–"} · Eingabe ohne Pfeil: ${w.stay?"✓":"–"}`,okText:"Blitzsauber!"},
+    ()=>finishSide(4,["Toll! Die Waschmaschine wäscht wieder in der richtigen Reihenfolge."]));
+};
+
+/* ---------- 5 · Der Fahrstuhl ---------- */
+const N5_DEV={f0:{ic:"🛗",bg:"#e9eef5"},f1:{ic:"⬆️",bg:"#fff3b0"},f2:{ic:"🔝",bg:"#d9ffe2"}};
+const N5_ROWS=[["f0","hoch","f1"],["f1","hoch","f2"],["f2","runter","f1"],["f1","runter","f0"]];
+const N5_ARROWS=N5_ROWS.map(r=>({from:r[0],to:r[2],label:r[1]}));
+const N5_TAB=`<table class="ztab sm"><tr><th>Zustand vorher</th><th>Eingabe</th><th>Zustand nachher</th></tr>${N5_ROWS.map(r=>`<tr><td><b>${NAME2[r[0]]}</b></td><td>${r[1]}</td><td><b>${NAME2[r[2]]}</b></td></tr>`).join("")}</table><div style="text-align:center;font-weight:700">Der Fahrstuhl startet im <b>EG</b>.</div>`;
+SCFG[5]={steps:["Ausprobieren","Tabelle lesen","Diagramm zeichnen","Testen"],
+ tips:[["Drück hoch und runter.","Fährt er immer in die richtige Richtung?","Hier stimmt etwas nicht."],
+  ["Zähle die verschiedenen Zustände.","Schau in beide Zustands-Spalten.","Die Tür ist kein Stockwerk."],
+  ["Setze für jedes Stockwerk einen Kreis.","Jede Tabellenzeile wird ein Pfeil.","Zum Schluss den Startzustand markieren."],
+  ["Fahr in jedes Stockwerk.","Drück auch einmal „hoch“ im 2. Stock.","Was passiert, wenn es keinen Pfeil gibt?"]]};
+SRENDER[5]=function(){const s=sw.step;
+  if(s===0)sideTry({intro:"Im Wald steht ein Aussichtsturm mit Fahrstuhl. Der spinnt! Probier ihn aus.",inputs:["hoch","runter"],states:["f0","f1","f2"],dev:N5_DEV,
+    outro:"Er fährt mal hoch, mal runter – egal, was du drückst! Zeichnen wir einen neuen Plan."});
+  else if(s===1){sshell("Das ist die Tabelle des Fahrstuhls.",N5_TAB+qHtml("q1","Wie viele Zustände hat der Fahrstuhl?",["2","3","4"]),false);
+    bindQ("q1",1,()=>{setBubble("Richtig: EG, 1. STOCK und 2. STOCK.","good");enableNext(sideNext);},"Zähle jeden Zustand nur einmal.");}
+  else if(s===2){sshell("Zeichne das Diagramm aus der Tabelle: Kreise setzen, Pfeile ziehen, Startzustand markieren.",`<details open><summary style="cursor:pointer;font-weight:800">📄 Tabelle</summary>${N5_TAB}</details><div id="ed"></div><div style="text-align:center;margin-top:8px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+    const ed=makeEditor(document.getElementById("ed"),{states:["f0","f1","f2","ftuer"],inputs:["hoch","runter"],start:true,end:false,onChange:()=>disableNext()});
+    document.getElementById("bCheck").onclick=()=>{const p=checkDesign(ed,{arrows:N5_ARROWS,start:"f0"});if(p)return setBubble(p,"warn");sw.d5={nodes:ed.nodes,arrows:N5_ARROWS,start:"f0"};
+      setBubble("Dein Diagramm stimmt genau mit der Tabelle überein!","good");enableNext(sideNext);};}
+  else testTask("Teste deinen Fahrstuhl: Fahr in jedes Stockwerk und probier eine Eingabe ohne Pfeil.",
+    {diag:sw.d5||{nodes:[{k:"f0",x:320,y:270},{k:"f1",x:320,y:165},{k:"f2",x:320,y:60}],arrows:N5_ARROWS,start:"f0"},dev:N5_DEV,inputs:["hoch","runter"],goal:w=>Object.keys(w.seen).length===3&&w.stay>=1,stat:w=>`Stockwerke: ${Object.keys(w.seen).length}/3 · Eingabe ohne Pfeil: ${w.stay?"✓":"–"}`,okText:"Der Fahrstuhl fährt richtig!"},
+    ()=>finishSide(5,["Klasse! Der Fahrstuhl folgt deinem Diagramm."]));
+};
+
+/* ---------- 6 · Die Spieluhr ---------- */
+const N6_DEV={szu:{ic:"🎁",bg:"#e9eef5"},sspielt:{ic:"🎶",bg:"#ffe0f0"},spause:{ic:"⏸️",bg:"#fff3b0"}};
+const N6_DIAG={nodes:[{k:"szu",x:110,y:240},{k:"sspielt",x:320,y:80},{k:"spause",x:530,y:240}],start:"szu",
+  arrows:[{from:"szu",to:"sspielt",label:"Deckel auf",out:"Musik"},{from:"sspielt",to:"szu",label:"Deckel zu"},{from:"sspielt",to:"spause",label:"Knopf"},{from:"spause",to:"sspielt",label:"Knopf",out:"Musik"},{from:"spause",to:"szu",label:"Deckel zu"}]};
+SCFG[6]={steps:["Ausprobieren","Plan lesen","Reihenfolge","Testen"],
+ tips:[["Probier alle Eingaben.","Spielt die Musik, wenn sie soll?","Hier stimmt etwas nicht."],
+  ["Such den Kreis PAUSE.","Welcher Pfeil mit „Knopf“ geht von PAUSE weg?","Folge ihm bis zur Spitze."],
+  ["Beginne bei ZU. Was musst du zuerst tun?","Von SPIELT kommst du mit „Knopf“ zu PAUSE.","Von PAUSE kommst du mit „Deckel zu“ zurück zu ZU."],
+  ["Lass die Musik zweimal starten.","Mach auch einmal Pause.","Folge den Pfeilen im Diagramm."]]};
+SRENDER[6]=function(){const s=sw.step;
+  if(s===0)sideTry({intro:"Eine Spieluhr! Aber sie dudelt, wann sie will. Probier sie aus.",inputs:["Deckel auf","Knopf","Deckel zu"],states:["szu","sspielt","spause"],dev:N6_DEV,junk:"Musik",
+    outro:"Sie spielt sogar mit geschlossenem Deckel! Lernen wir ihren Plan kennen."});
+  else if(s===1){sshell("Das ist der Plan der Spieluhr. Lies ihn genau.",diagram2(N6_DIAG)+qHtml("q1","Die Spieluhr ist in PAUSE. Du drückst den Knopf. Was passiert?",["Sie geht ZU.","Die Musik spielt wieder (SPIELT).","Nichts."]),false);
+    bindQ("q1",1,()=>{setBubble("Richtig! Und dabei kommt Musik als Ausgabe.","good");enableNext(sideNext);},"Folge dem Pfeil mit „Knopf“, der von PAUSE weggeht.");}
+  else if(s===2)orderTask("Die Spieluhr ist <b>ZU</b>. Du willst sie auf <b>PAUSE</b> stellen und danach wieder <b>ZU</b>machen. In welcher Reihenfolge drückst du?",
+    {items:["Deckel auf","Knopf","Deckel zu"],shuffle:[2,0,1],top:`<div style="max-width:420px;margin:auto">${diagram2(N6_DIAG)}</div>`,okText:"Genau: Deckel auf → Knopf → Deckel zu. So liest man einen Weg im Diagramm ab."},sideNext);
+  else testTask("Teste die Spieluhr: Lass die Musik <b>zweimal</b> starten und mach einmal <b>Pause</b>.",
+    {diag:N6_DIAG,dev:N6_DEV,inputs:["Deckel auf","Knopf","Deckel zu"],goal:w=>w.outs>=2&&w.seen.spause,stat:w=>`🎶 Musik gestartet: ${Math.min(w.outs,2)}/2 · Pause: ${w.seen.spause?"✓":"–"}`,okText:"Wunderschön!"},
+    ()=>finishSide(6,["Hörst du die Melodie? Die Spieluhr funktioniert wieder."]));
+};
+/* ===== 18c-neben-schwer.js ===== */
+/* =========================================================
+   NEBENMISSIONEN PAKET 3 – schwer (nach Mission 6), selbstständig
+   ========================================================= */
+Object.assign(NAME2,{rzu:"ZU",r1:"4 STIMMT",r2:"4-7 STIMMT",roffen:"OFFEN",rkette:"KETTE",tzu:"ZU",tkarte:"KARTE DRIN",toffen:"OFFEN"});
+
+/* ---------- 7 · Das Fahrradschloss ---------- */
+const N7_DEV={rzu:{ic:"🔒",bg:"#ffe2e2"},r1:{ic:"🔒",bg:"#fff3b0"},r2:{ic:"🔒",bg:"#fff3b0"},roffen:{ic:"🔓",bg:"#d9ffe2"}};
+const N7_WANT={start:"rzu",ends:["roffen"],arrows:[{from:"rzu",to:"r1",label:"4"},{from:"r1",to:"r2",label:"7"},{from:"r2",to:"roffen",label:"2"},{from:"r1",to:"rzu",label:"andere Zahl"},{from:"r2",to:"rzu",label:"andere Zahl"}]};
+const N7_TXT=`<div class="rules"><b>🚲 So funktioniert das Schloss:</b> Der Code ist <b>4 – 7 – 2</b>. Das Schloss startet <b>ZU</b>. Bei jeder richtigen Zahl kommt es einen Schritt weiter (<b>4 STIMMT</b>, dann <b>4-7 STIMMT</b>). Bei einer falschen Zahl geht es zurück zu <b>ZU</b>. Nach 4 – 7 – 2 ist es <b>OFFEN</b> – das ist der Endzustand.</div>`;
+SCFG[7]={steps:["Ausprobieren","Diagramm zeichnen","Testen"],
+ tips:[["Dreh an den Zahlen.","Geht das Schloss auf, wenn es soll?","Ohne Plan ist das reiner Zufall."],
+  ["Du brauchst 4 Kreise. Eine Kette ist kein Zustand.","Für jede richtige Zahl ein Pfeil nach rechts. Für falsche Zahlen ein Pfeil zurück zu ZU.","Vergiss Startzustand (▶) und Endzustand (◎) nicht."],
+  ["Gib den richtigen Code ein.","Gib auch einmal eine falsche Zahl ein.","Wohin springt das Schloss bei einer falschen Zahl?"]]};
+SRENDER[7]=function(){const s=sw.step;
+  if(s===0)sideTry({intro:"Ein Fahrradschloss am Hafen. Dreh an den Zahlen!",inputs:["4","7","2","andere Zahl"],states:["rzu","r1","r2","roffen"],dev:N7_DEV,
+    outro:"Mal geht es bei einer falschen Zahl auf, mal bleibt es beim richtigen Code zu. Zeichne ihm einen neuen Bauplan!"});
+  else if(s===1){sshell("Zeichne das Diagramm für das Schloss – ganz allein. Dann auf „Prüfen“.",`${N7_TXT}<div id="ed"></div><div style="text-align:center;margin-top:8px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+    const ed=makeEditor(document.getElementById("ed"),{states:["rzu","r1","r2","roffen","rkette"],inputs:["4","7","2","andere Zahl"],start:true,end:true,onChange:()=>{ed.arrows.forEach(a=>a.bad=false);disableNext();}});
+    document.getElementById("bCheck").onclick=()=>{const p=checkDesign(ed,N7_WANT);if(p)return setBubble(p,"warn");sw.d7={nodes:ed.nodes,arrows:N7_WANT.arrows,start:"rzu",ends:["roffen"]};
+      setBubble("Perfekt! Dein Diagramm ist vollständig – mit Start- und Endzustand.","good");enableNext(sideNext);};}
+  else testTask("Teste dein Schloss: Öffne es mit dem Code und gib auch einmal eine <b>falsche Zahl</b> ein.",
+    {diag:sw.d7||Object.assign({nodes:[{k:"rzu",x:80,y:200},{k:"r1",x:240,y:200},{k:"r2",x:400,y:200},{k:"roffen",x:560,y:200}]},N7_WANT),dev:N7_DEV,inputs:["4","7","2","1","9"],fallback:"andere Zahl",
+     goal:w=>w.seen.roffen&&w.back>=1,stat:w=>`Geöffnet: ${w.seen.roffen?"✓":"–"} · Zurück zu ZU: ${w.back?"✓":"–"}`,okText:"Das Schloss ist sicher!"},
+    ()=>finishSide(7,["Stark! Dein Fahrradschloss geht nur noch mit dem richtigen Code auf."]));
+};
+
+/* ---------- 8 · Der Rätsel-Tresor ---------- */
+const N8_DEV={tzu:{ic:"🔐",bg:"#e9eef5"},tkarte:{ic:"💳",bg:"#fff3b0"},toffen:{ic:"💰",bg:"#d9ffe2"}};
+const N8_NODES=[{k:"tzu",x:110,y:240},{k:"tkarte",x:320,y:80},{k:"toffen",x:530,y:240}];
+const N8_OK=[{from:"tzu",to:"tkarte",label:"Karte rein"},{from:"tkarte",to:"toffen",label:"Code richtig"},{from:"tkarte",to:"tzu",label:"Code falsch",out:"Karte"},{from:"toffen",to:"tzu",label:"Tür zu"}];
+const N8_IN=["Karte rein","Code richtig","Code falsch","Tür zu"];
+const N8_ANL=`<div class="rules"><b>💰 Anleitung des Tresors</b><br>1. Der Tresor startet <b>ZU</b>.<br>2. Mit <b>Karte rein</b> wechselt er zu KARTE DRIN.<br>3. Bei <b>Code richtig</b> geht er auf: <b>OFFEN</b>. Das ist der Endzustand.<br>4. Bei <b>Code falsch</b> gibt er die Karte zurück (Ausgabe) und ist wieder ZU.<br>5. Mit <b>Tür zu</b> ist er wieder ZU.</div>`;
+SCFG[8]={steps:["Ausprobieren","Fehler finden","Testen"],
+ tips:[["Probier alle Eingaben.","Geht der Tresor auf, wenn er soll?","Hier stimmt einiges nicht."],
+  ["Prüfe Startzustand, Endzustand und jede Beschriftung.","Spiel die Anleitung Satz für Satz im Kopf durch.","Es sind 4 Fehler: Start, Endzustand und zwei vertauschte Beschriftungen."],
+  ["Öffne den Tresor.","Gib auch einmal einen falschen Code ein.","Was gibt der Tresor dann aus?"]]};
+SRENDER[8]=function(){const s=sw.step;
+  if(s===0)sideTry({intro:"Ein Rätsel-Tresor am Berg! Was mag drin sein? Probier ihn aus.",inputs:N8_IN,states:["tzu","tkarte","toffen"],dev:N8_DEV,junk:"Karte",
+    outro:"Er geht bei falschem Code auf und schluckt die Karte! Sein Bauplan ist voller Fehler."});
+  else if(s===1){
+    sw.arrows=sw.arrows||[{from:"tzu",to:"tkarte",label:"Karte rein"},{from:"tkarte",to:"toffen",label:"Code richtig"},{from:"tkarte",to:"tzu",label:"Tür zu"},{from:"toffen",to:"tzu",label:"Code falsch",out:"Karte"}];
+    sw.start=sw.start||"toffen";sw.ends=sw.ends||["tzu"];
+    sshell("Im Bauplan des Tresors sind <b>4 Fehler</b>. Klicke auf Pfeile oder Kreise, um sie zu ändern.",`${N8_ANL}<div id="dg"></div><div id="fix" class="labels"></div><div style="text-align:center;margin-top:8px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+    const errs=()=>N8_OK.filter(c=>!sw.arrows.some(a=>a.from===c.from&&a.to===c.to&&a.label===c.label)).length+(sw.start!=="tzu"?1:0)+(sw.ends.length!==1||sw.ends[0]!=="toffen"?1:0);
+    const fix=document.getElementById("fix");
+    const draw=sel=>{document.getElementById("dg").innerHTML=diagram2({nodes:N8_NODES,arrows:sw.arrows,start:sw.start,ends:sw.ends,mark:sel!=null?{[sel]:true}:null});
+      document.querySelectorAll("#dg .hit").forEach(h=>h.onclick=()=>{const i=+h.dataset.arrow,a=sw.arrows[i];draw(i);
+        fix.innerHTML=`<span style="font-weight:800;align-self:center">Pfeil „${a.label}“:</span>`+N8_IN.filter(t=>t!==a.label).map(t=>`<button class="qopt sm" data-f="${t}">Beschriftung: ${t}</button>`).join("")+`<button class="qopt sm" data-f="x">✕ Stimmt so</button>`;
+        fix.querySelectorAll(".qopt").forEach(b=>b.onclick=()=>{if(b.dataset.f!=="x"){a.label=b.dataset.f;if(a.label==="Code falsch")a.out="Karte";else delete a.out;}fix.innerHTML="";disableNext();draw();});});
+      document.querySelectorAll("#dg .node").forEach(n=>n.onclick=()=>{const k=n.dataset.node;draw();
+        fix.innerHTML=`<span style="font-weight:800;align-self:center">Zustand ${NAME2[k]}:</span><button class="qopt sm" data-s="start">▶ Startzustand hierher</button><button class="qopt sm" data-s="end">◎ ${sw.ends.includes(k)?"kein Endzustand":"Endzustand"}</button><button class="qopt sm" data-s="x">✕ Abbrechen</button>`;
+        fix.querySelectorAll(".qopt").forEach(b=>b.onclick=()=>{if(b.dataset.s==="start")sw.start=k;if(b.dataset.s==="end")sw.ends=sw.ends.includes(k)?sw.ends.filter(x=>x!==k):sw.ends.concat(k);fix.innerHTML="";disableNext();draw();});});};
+    draw();
+    document.getElementById("bCheck").onclick=()=>{const e=errs();if(e)return setBubble(e>1?"Es stimmen noch "+e+" Stellen nicht.":"Es stimmt noch 1 Stelle nicht.","warn");
+      setBubble("Alle Fehler gefunden! Du bist ein echter Fehler-Detektiv.","good");enableNext(sideNext);};}
+  else testTask("Teste den Tresor: Öffne ihn und gib auch einmal einen <b>falschen Code</b> ein.",
+    {diag:{nodes:N8_NODES,arrows:N8_OK,start:"tzu",ends:["toffen"]},dev:N8_DEV,inputs:N8_IN,goal:w=>w.seen.toffen&&w.outs>=1,stat:w=>`Geöffnet: ${w.seen.toffen?"✓":"–"} · Karte zurück: ${w.outs?"✓":"–"}`,okText:"Der Tresor ist sicher – und im Inneren glitzert es!"},
+    ()=>finishSide(8,["Der Tresor ist repariert! Drinnen liegt ein goldener Stern für dich. ⭐"]));
+};
+
+/* ---------- 9 · Dein eigener Automat ---------- */
+SCFG[9]={steps:["Idee","Automat bauen","Testen"],
+ tips:[["Denk an ein Gerät aus deinem Alltag.","Was kann man daran drücken oder tun? Das sind die Eingaben.","Wie kann das Gerät sein? Das sind die Zustände."],
+  ["Lege oben Zustände und Eingaben an.","Setze die Kreise und zieh Pfeile mit Eingaben.","Markiere den Startzustand (▶). Ein Endzustand ist freiwillig."],
+  ["Drück die Eingaben, die du angelegt hast.","Schau, ob dein Automat so reagiert, wie du willst.","Wenn nicht: Du kannst zurück und ihn ändern."]]};
+const N9_IDEAS=[["🚦","Ampel"],["🛎️","Türklingel"],["🍬","Kaugummiautomat"],["🌙","Nachtlicht"],["✏️","Eigene Idee"]];
+function check9(ed){
+  if(ed.nodes.length<2)return "Dein Automat braucht mindestens 2 Zustände.";
+  if(ed.arrows.length<2)return "Zeichne mindestens 2 Pfeile.";
+  if(!ed.start)return "Markiere den Startzustand (▶).";
+  const seen=new Set([ed.start]),q=[ed.start];while(q.length){const s=q.shift();for(const a of ed.arrows)if(a.from===s&&!seen.has(a.to)){seen.add(a.to);q.push(a.to);}}
+  const lost=ed.nodes.find(n=>!seen.has(n.k));if(lost)return "Den Zustand <b>"+NAME2[lost.k]+"</b> kann man vom Start aus nie erreichen. Zieh einen Pfeil dorthin.";
+  return null;}
+SRENDER[9]=function(){const s=sw.step;
+  if(s===0){sshell("Jetzt bist du dran! Denk dir einen <b>eigenen Automaten</b> aus. Welches Gerät soll es sein?",
+      `<div class="row" style="justify-content:center;gap:10px;margin:10px 0">${N9_IDEAS.map(([ic,t],i)=>`<button class="qopt" data-idea="${i}">${ic} ${t}</button>`).join("")}</div><div class="rules" style="max-width:640px;margin:10px auto">Überlege dir:<br>• Wie kann dein Gerät <b>sein</b>? Das sind die <b>Zustände</b>.<br>• Was kann man daran <b>tun</b>? Das sind die <b>Eingaben</b>.<br>• Wie ist es am <b>Anfang</b>? Das ist der <b>Startzustand</b>.</div>`,false);
+    document.querySelectorAll("[data-idea]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-idea]").forEach(x=>x.classList.remove("on"));b.classList.add("on");sw.idea=N9_IDEAS[+b.dataset.idea];
+      setBubble(sw.idea[1]==="Eigene Idee"?"Super, ein ganz eigener Automat!":"Gute Wahl: <b>"+sw.idea[1]+"</b>! Du bestimmst selbst, wie er funktioniert.","good");enableNext(sideNext);});}
+  else if(s===1){sshell("Baue deinen Automaten: Lege oben <b>Zustände</b> und <b>Eingaben</b> an, setze die Kreise, zieh Pfeile und markiere den Start.",
+      `<div style="text-align:center;font-weight:800;margin-bottom:6px">${sw.idea?sw.idea[0]+" "+sw.idea[1]:""}</div><div id="ed"></div><div style="text-align:center;margin-top:8px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
+    const ed=sw.ed9=makeEditor(document.getElementById("ed"),{states:[],inputs:[],custom:true,start:true,end:true,onChange:()=>disableNext()});
+    document.getElementById("bCheck").onclick=()=>{const p=check9(ed);if(p)return setBubble(p,"warn");sw.d9={nodes:ed.nodes,arrows:ed.arrows.map(a=>({from:a.from,to:a.to,label:a.label})),start:ed.start,ends:ed.ends.slice()};
+      setBubble("Dein Automat ist fertig gebaut. Jetzt testen wir ihn!","good");enableNext(sideNext);};}
+  else{const D=sw.d9,ins=[...new Set(D.arrows.map(a=>a.label))];
+    testTask("Teste deinen eigenen Automaten! Drück die Eingaben und schau, ob er so reagiert, wie du willst.",
+      {diag:D,dev:Object.fromEntries(D.nodes.map(n=>[n.k,{ic:sw.idea?sw.idea[0]:"⚙️",bg:"#fff3b0"}])),inputs:ins,goal:w=>w.n>=4&&Object.keys(w.seen).length>=2,stat:w=>`Eingaben gedrückt: ${Math.min(w.n,4)}/4`,okText:"Dein Automat funktioniert – nach deinen eigenen Regeln!"},
+      ()=>finishSide(9,["Wow, ein eigener Automat! Du hast verstanden, wie Automaten funktionieren.","Zeig deinen Automaten deinem Nachbarn: Kann er erklären, was in jedem Zustand passiert?"]));}
+};
 /* ===== 20-start.js ===== */
 /* =========================================================
    START-MENÜ
@@ -1768,7 +2161,7 @@ function loop(){
   // Kiste
   for(const id in CHESTS){const c=CHESTS[id].obj;if(c.t>=0){c.t+=dt;c.lid.rotation.x=-Math.min(1.9,c.t*4);}}
   barrier.visible=!barrierOpen();
-  if(S){for(const id in GATES)GATES[id].g.visible=!zoneOpen(id);updatePickups(t);}
+  if(S){for(const id in GATES)GATES[id].g.visible=!zoneOpen(id);updatePickups(t);updateTruhen(t);}
   const dn=n=>!!(S&&S.f["m"+n+"done"]);
   // Leuchtturm: kaputt = flackert, repariert = blinkt mit drehendem Lichtstrahl
   if(dn(3)){const on=Math.sin(t*4)>-.3;lhLamp.material=M(on?0xfff36b:0x9a9060);lhBeam.visible=true;lhBeamPivot.rotation.y=t*.8;}

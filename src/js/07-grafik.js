@@ -50,7 +50,11 @@ function diagram2(o){
   const labels=[];
   o.arrows.forEach((a,i)=>{const A=P[a.from],B=P[a.to];if(!A||!B)return;
     const dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,nx=-uy,ny=ux;
-    const rev=o.arrows.some(b=>b.from===a.to&&b.to===a.from);const bend=a.bend!=null?a.bend:(rev?38:0);
+    const rev=o.arrows.some(b=>b.from===a.to&&b.to===a.from);let bend=a.bend!=null?a.bend:(rev?38:0);
+    // Pfeil würde durch einen anderen Kreis laufen? Dann stärker ausbiegen.
+    if(a.bend==null){const others=o.nodes.filter(n=>n.k!==a.from&&n.k!==a.to);
+      const hits=b=>{const cx2=(A.x+B.x)/2+nx*b,cy2=(A.y+B.y)/2+ny*b;return others.some(n=>[.2,.35,.5,.65,.8].some(t=>{const px=(1-t)*(1-t)*A.x+2*(1-t)*t*cx2+t*t*B.x,py=(1-t)*(1-t)*A.y+2*(1-t)*t*cy2+t*t*B.y;return Math.hypot(px-n.x,py-n.y)<R+8;}));};
+      for(let k=0;k<6&&hits(bend);k++)bend+=bend>=0?45:-45;if(bend===0&&hits(0))bend=45;}
     const mx=(A.x+B.x)/2+nx*bend,my=(A.y+B.y)/2+ny*bend;
     const d1=Math.hypot(mx-A.x,my-A.y)||1,d2=Math.hypot(mx-B.x,my-B.y)||1;
     const sx=A.x+(mx-A.x)/d1*R,sy=A.y+(my-A.y)/d1*R,ex=B.x+(mx-B.x)/d2*(R+3),ey=B.y+(my-B.y)/d2*(R+3);
@@ -60,6 +64,8 @@ function diagram2(o){
     if(a.label){const lx=.25*sx+.5*mx+.25*ex,ly=.25*sy+.5*my+.25*ey;labels.push({i,lx,ly,a,col,bad});}});
   if(o.start&&P[o.start]){const n=P[o.start];let vx=n.x-cx,vy=n.y-cy;const l=Math.hypot(vx,vy);if(l<1){vx=-1;vy=0;}else{vx/=l;vy/=l;}
     if(o.startDir){vx=o.startDir[0];vy=o.startDir[1];}
+    const inside=(x,y)=>x>8&&x<o.w-8&&y>18&&y<o.h-6;
+    if(!inside(n.x+vx*(R+46),n.y+vy*(R+46)))for(const [dx,dy] of [[-1,0],[0,1],[0,-1],[1,0]])if(inside(n.x+dx*(R+46),n.y+dy*(R+46))){vx=dx;vy=dy;break;}
     const x1=n.x+vx*(R+46),y1=n.y+vy*(R+46),x2=n.x+vx*(R+3),y2=n.y+vy*(R+3);
     s+=`<g class="startmark"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.startBad?'#e63946':'#1d3557'}" stroke-width="4.5" marker-end="url(#${o.startBad?'a2r':'a2'})"/><text x="${x1}" y="${y1-8}" text-anchor="middle" font-size="13" font-weight="700" fill="#1d3557">Start</text></g>`;}
   for(const n of o.nodes){const act=o.active===n.k,sel=o.sel===n.k,end=o.ends.includes(n.k);const nm=NAME2[n.k]||n.k;

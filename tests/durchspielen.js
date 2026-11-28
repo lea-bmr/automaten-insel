@@ -6,6 +6,7 @@
  *
  * Aufruf: node tests/durchspielen.js            (vorher: node build.js)
  * Optional: SCREENSHOTS=ordner node tests/durchspielen.js  → speichert Bildschirmfotos
+ *           NUR_NEBEN=1 node tests/durchspielen.js         → testet nur die 9 Nebenmissionen (schnell)
  */
 "use strict";
 const { chromium } = require("playwright");
@@ -397,6 +398,102 @@ async function mission7() {
   log("Aufzug nach unten");
 }
 
+/* ---------------- Nebenmissionen ---------------- */
+async function openTruhe(n) { const t = await ev((n) => SIDEM[n - 1], n); await teleport(t.x, t.z + 2.4); await use("Truhe"); }
+async function sideTry(clicks) { for (const i of clicks) await page.click(`[data-try="${i}"]`); await next(); }
+async function gap(i, t) { await page.click(`#dg g.hit[data-arrow="${i}"]`); await page.click(`#lab .qopt:text-is("${t}")`); await wait(30); }
+async function inputs(list) { for (const i of list) { await page.click(`[data-in="${i}"]`); await wait(50); } }
+async function finishSideM(n) {
+  await next(); await wait(2600); await finishDialog();
+  assert(await ev((n) => S.f["n" + n + "done"] === 1, n), `Nebenmission ${n} nicht als geschafft gespeichert`);
+  log(`Nebenmission ${n} geschafft`);
+}
+async function cellsFor(rowsExpr, statesExpr, nextExpr) {
+  const want = await ev(([r, st, nx]) => { const rows = eval(r), states = eval(st), next = eval(nx); return rows.map((x) => states.indexOf(next(x[0], x[1]))); }, [rowsExpr, statesExpr, nextExpr]);
+  for (let i = 0; i < want.length; i++) for (let c = 0; c <= want[i]; c++) await page.click(`#tab [data-cell="${i}"]`);
+}
+async function sideMissions() {
+  await openTruhe(1);
+  assert((await page.textContent("#dSay")).includes("Nebenmission"), "Gesperrte Truhe erklärt sich nicht");
+  await finishDialog();
+  assert(!(await page.isVisible(".mhead")), "Gesperrte Truhe öffnet sich");
+  log("Truhe ohne Freigabe bleibt zu");
+  for (const pk of ["s1", "s2", "s3"]) await unlock(pk);
+  // 1 Wasserspender
+  await openTruhe(1); await sideTry([0, 1, 0, 1]);
+  await dragAllByData(); await page.click("#bCheck"); await next();
+  await gap(0, "Wasser"); await gap(1, "Knopf loslassen"); await page.click("#bCheck");
+  assert(await warned(), "Falsche Lücke (Wasser als Eingabe) nicht bemängelt");
+  await gap(0, "Knopf drücken"); await shot("n1-luecken"); await page.click("#bCheck"); assert(await good(), "Lücken N1 nicht erkannt"); await next();
+  await inputs([1, 0, 1, 0]); await shot("n1-test"); await finishSideM(1);
+  // 2 Taschenlampe
+  await openTruhe(2); await sideTry([0, 0, 0, 0]);
+  await edArrow("taus", "thell", "Knopf drücken"); await edArrow("thell", "tblink", "Knopf drücken"); await page.click("#bCheck");
+  assert(await warned(), "Fehlender Pfeil N2 nicht bemängelt");
+  await edArrow("tblink", "taus", "Knopf drücken"); await page.click("#bCheck"); assert(await good(), "Pfeile N2 nicht erkannt"); await next();
+  await node("thell"); assert(await warned(), "Falscher Start N2 nicht bemängelt"); await node("taus"); await next();
+  await inputs([0, 0, 0]); await finishSideM(2);
+  // 3 Ventilator
+  await openTruhe(3); await sideTry([0, 1, 0, 1]);
+  await gap(0, "Plus"); await gap(1, "Plus"); await gap(2, "Minus"); await gap(3, "Minus"); await page.click("#bCheck"); assert(await good(), "Lücken N3 nicht erkannt"); await next();
+  await quiz("q1", 0, 1); await quiz("q2", 1, 0); await next();
+  await inputs([0, 0, 0]); await finishSideM(3);
+  // 4 Waschmaschine
+  await openTruhe(4); await sideTry([0, 1, 2, 0]);
+  await quiz("q1", 0, 1); await next();
+  await page.click("#bCheck"); assert(await warned(), "Leere Tabelle N4 nicht bemängelt");
+  await cellsFor("N4_ROWS", '["mbereit","mwasch","mschleu","mfertig"]', "n4next"); await shot("n4-tabelle");
+  await page.click("#bCheck"); assert(await good(), "Tabelle N4 nicht erkannt"); await next();
+  await inputs([2, 0, 1, 1, 2]); await finishSideM(4);
+  // 5 Fahrstuhl
+  await openTruhe(5); await sideTry([0, 1, 0, 1]);
+  await quiz("q1", 0, 1); await next();
+  await edPlace("f0", 320, 272); await edPlace("f1", 320, 166); await edPlace("f2", 320, 58); await edPlace("ftuer", 560, 160);
+  await page.click("#bCheck"); assert((await page.textContent("#mb")).includes("TÜR"), "Ablenker TÜR nicht bemängelt");
+  await edMode("del"); await edNode("ftuer"); await edMode("arrow");
+  await edArrow("f0", "f1", "hoch"); await edArrow("f1", "f2", "hoch"); await edArrow("f2", "f1", "runter"); await edArrow("f1", "f0", "runter");
+  await edMode("start"); await edNode("f0"); await page.click("#bCheck"); assert(await good(), "Diagramm N5 nicht erkannt"); await next();
+  await inputs([1, 0, 0]); await finishSideM(5);
+  // 6 Spieluhr
+  await openTruhe(6); await sideTry([0, 1, 2, 0]);
+  await quiz("q1", 0, 1); await next();
+  await drag('.fetzen[data-id="o1"]', '.slot[data-pos="o0"]'); await drag('.fetzen[data-id="o0"]', '.slot[data-pos="o1"]'); await drag('.fetzen[data-id="o2"]', '.slot[data-pos="o2"]');
+  await page.click("#bCheck"); assert(await warned(), "Falsche Reihenfolge N6 nicht bemängelt"); await wait(900);
+  for (const k of [0, 1]) await drag(`.fetzen[data-id="o${k}"]`, `.slot[data-pos="o${k}"]`);
+  await page.click("#bCheck"); assert(await good(), "Reihenfolge N6 nicht erkannt"); await next();
+  await inputs([0, 1, 1]); await finishSideM(6);
+  // 7 Fahrradschloss
+  await openTruhe(7); await sideTry([0, 1, 2, 3]);
+  await edPlace("rzu", 80, 200); await edPlace("r1", 240, 200); await edPlace("r2", 400, 200); await edPlace("roffen", 560, 200);
+  await edArrow("rzu", "r1", "4"); await edArrow("r1", "r2", "7"); await edArrow("r2", "roffen", "2"); await edArrow("r1", "rzu", "andere Zahl"); await edArrow("r2", "rzu", "andere Zahl");
+  await edMode("start"); await edNode("rzu"); await page.click("#bCheck");
+  assert((await page.textContent("#mb")).includes("Endzustand"), "Fehlender Endzustand N7 nicht bemängelt");
+  await edMode("end"); await edNode("roffen"); await shot("n7-diagramm"); await page.click("#bCheck"); assert(await good(), "Diagramm N7 nicht erkannt"); await next();
+  await inputs([0, 3]); assert(await ev(() => document.getElementById("devSt").textContent === "ZU"), "Falsche Zahl führt nicht zurück zu ZU");
+  await inputs([0, 1, 2]); await finishSideM(7);
+  // 8 Rätsel-Tresor
+  await openTruhe(8); await sideTry([0, 1, 2, 3]);
+  await page.click("#bCheck"); assert((await page.textContent("#mb")).includes("4 Stellen"), "Fehlerzahl N8 falsch");
+  await page.click('#dg g.hit[data-arrow="2"]'); await page.click('#fix [data-f="Code falsch"]');
+  await page.click('#dg g.hit[data-arrow="3"]'); await page.click('#fix [data-f="Tür zu"]');
+  await node("tzu"); await page.click('#fix [data-s="start"]'); await node("tzu"); await page.click('#fix [data-s="end"]'); await node("toffen"); await page.click('#fix [data-s="end"]');
+  await shot("n8-fehler"); await page.click("#bCheck"); assert(await good(), "Reparierter Tresor-Plan nicht erkannt"); await next();
+  await inputs([0, 2, 0, 1]); await finishSideM(8);
+  // 9 Dein eigener Automat
+  await openTruhe(9); await page.click('[data-idea="0"]'); await next();
+  await page.fill("#edNewS", "Rot"); await page.click("#edAddS"); await svgClick(150, 165);
+  await page.fill("#edNewS", "Grün <b>"); await page.click("#edAddS"); await svgClick(490, 165);
+  assert(await ev(() => NAME2.x2 === "GRÜN B"), "Eigene Namen werden nicht bereinigt");
+  await page.fill("#edNewI", "Knopf"); await page.click("#edAddI");
+  await edArrow("x1", "x2", "Knopf"); await page.click("#bCheck"); assert(await warned(), "Zu kleiner eigener Automat nicht bemängelt");
+  await edArrow("x2", "x1", "Knopf"); await page.click("#bCheck"); assert((await page.textContent("#mb")).includes("Startzustand"), "Fehlender Start N9 nicht bemängelt");
+  await edMode("start"); await edNode("x1"); await shot("n9-eigener"); await page.click("#bCheck"); assert(await good(), "Eigener Automat nicht akzeptiert"); await next();
+  await inputs([0, 0, 0, 0]); await finishSideM(9);
+  await page.keyboard.press("m"); await wait(80);
+  assert((await page.textContent("#ovBox")).includes("9 / 9"), "Missionsübersicht zählt die Sterne nicht");
+  await shot("missionen-neben"); await page.keyboard.press("Escape");
+}
+
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -414,6 +511,12 @@ async function mission7() {
     await page.click("#bGo");
     await wait(700);
     await finishDialog();
+    if (process.env.NUR_NEBEN) {
+      await ev(() => { S.f.intro = 1; S.f.chest = 1; S.inv.push("book", "wrench"); for (let n = 1; n <= 7; n++) S.f["m" + n + "done"] = 1; ["m2", "m3", "m4", "m5", "m6", "m7"].forEach((m) => S.un.push(m)); updTask(); });
+      console.log("Nebenmissionen"); await sideMissions();
+      assert(errors.length === 0, "Konsolenfehler:\n" + errors.join("\n"));
+      console.log("\nNEBENMISSIONEN BESTANDEN"); await browser.close(); return;
+    }
     const z0 = await ev(() => S.z);
     assert(await walkUntil("ArrowUp", (z) => S.z < z - 2, z0), "Figur läuft nicht mit Pfeiltasten");
     const x0 = await ev(() => S.x);
@@ -459,8 +562,10 @@ async function mission7() {
 
     for (const [n, fn] of [[2, mission2], [3, mission3], [4, mission4], [5, mission5], [6, mission6], [7, mission7]]) { console.log("Mission " + n); await fn(); }
 
+    console.log("Nebenmissionen");
+    await sideMissions();
     await page.keyboard.press("m"); await wait(80);
-    assert((await page.locator("#ovBox .t-ok").count()) === 7, "Missionsübersicht zeigt nicht alle 7 als geschafft");
+    assert((await page.locator("#ovBox .t-ok").count()) === 16, "Missionsübersicht zeigt nicht alle 16 Missionen als geschafft");
     await shot("missionen");
     await page.keyboard.press("Escape");
     await page.keyboard.press("h"); await wait(80); await shot("handbuch"); await page.keyboard.press("Escape");
