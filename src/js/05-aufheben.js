@@ -43,10 +43,13 @@ function hitAt(e){
   const cs=Object.keys(CHESTS).filter(id=>!chestOpen(id)&&isTop(CHESTS[id])===!!S.top);
   h=ray.intersectObjects(cs.map(id=>CHESTS[id].obj.g),true)[0];
   if(h){let o=h.object;while(o&&!cs.find(id=>CHESTS[id].obj.g===o))o=o.parent;if(o)return {chest:cs.find(id=>CHESTS[id].obj.g===o)};}
+  if(!S.top&&typeof TRUHEN!=="undefined"){h=ray.intersectObjects(TRUHEN.map(T=>T.c.g).concat(TRUHEN.map(T=>T.sp)),true)[0];
+    if(h){let o=h.object;const T=TRUHEN.find(T=>T.sp===o)||(()=>{while(o&&!TRUHEN.find(T=>T.c.g===o))o=o.parent;return o&&TRUHEN.find(T=>T.c.g===o);})();if(T)return {truhe:T};}}
   return null;}
 renderer.domElement.addEventListener("pointermove",e=>{if(mode!=="play"||!S){renderer.domElement.style.cursor="";return;}renderer.domElement.style.cursor=hitAt(e)?"pointer":"";});
 renderer.domElement.addEventListener("click",e=>{if(mode!=="play"||!S)return;const h=hitAt(e);if(!h)return;const P=player.position;
   if(h.pick){if(Math.hypot(P.x-h.pick.x,P.z-h.pick.z)>7)return toast("Geh näher heran, um das aufzuheben.");collect(h.pick);}
+  else if(h.truhe){if(Math.hypot(P.x-h.truhe.m.x,P.z-h.truhe.m.z)>4.5)return toast("Geh näher an die Truhe heran.");useTruhe(h.truhe.m.n);}
   else if(h.chest){const o=CHESTS[h.chest].obj;if(Math.hypot(P.x-o.x,P.z-o.z)>4)return toast("Geh näher an die Kiste heran.");openChest(h.chest);}});
 
 function collect(p){

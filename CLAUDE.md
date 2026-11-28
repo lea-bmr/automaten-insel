@@ -6,15 +6,16 @@ Lernspiel für Informatik Klasse 6 (Realschule NRW): Automaten aus der Lebenswel
 
 ```bash
 node build.js                 # baut index.html aus src/ (keine Abhängigkeiten nötig)
-node tests/durchspielen.js    # spielt alle 7 Missionen im Headless-Browser komplett durch
+node tests/durchspielen.js    # spielt alle 7 Haupt- und 9 Nebenmissionen im Headless-Browser durch (ca. 12 Min.)
+NUR_NEBEN=1 node tests/durchspielen.js   # nur die Nebenmissionen (ca. 3 Min.)
 ```
 
 - **Nach jeder Änderung `node build.js` ausführen und `index.html` mit einchecken.** GitHub Pages liefert `index.html` direkt aus dem Hauptordner von `main` aus.
 - Der Test braucht Playwright mit Chromium (`require('playwright')`). In der Claude-Code-Cloud ist beides vorinstalliert; nicht neu installieren.
 - Der Test prüft: Laufen, Aufheben per Mausklick, Tore/Zonen, Aufzug, alle Missionsschritte inkl. Fehlerrückmeldungen, Wissenskarten mit Prüffrage, Schranke/Freigabe, keine Konsolenfehler, Fortschrittscode speichern/laden (auch mitten in einer Mission), veränderte Codes werden abgelehnt, **alte Codes aus `tests/alte-codes.json` laden weiterhin**.
-- Headless rendert ohne Grafikkarte nur ca. 5 Bilder/s. Der Test dauert deshalb ca. 9 Minuten (im Hintergrund starten). Laufen wird mit `walkUntil` zeitunabhängig geprüft; `teleport` setzt Figur und Kamera direkt.
+- Headless rendert ohne Grafikkarte nur ca. 5 Bilder/s. Der volle Test dauert deshalb ca. 12 Minuten (im Hintergrund starten). Laufen wird mit `walkUntil` zeitunabhängig geprüft; `teleport` setzt Figur und Kamera direkt.
 - Bildschirmfotos zum Anschauen: `SCREENSHOTS=ordner node tests/durchspielen.js`
-- Jede Mission hat eine eigene Funktion im Test (`mission1()` … `mission7()`).
+- Jede Hauptmission hat eine eigene Funktion im Test (`mission1()` … `mission7()`), die Nebenmissionen stehen in `sideMissions()`.
 
 ## Aufbau
 
@@ -35,7 +36,10 @@ src/js/                   Spielcode, wird in alphabetischer Reihenfolge zu EINEM
   08-oberflaeche.js       Overlays: Rucksack, Handbuch, Missionen, Fortschritt, Lehrkraft, Wissenskarte
   09-mission-bausteine.js Missionsrahmen (missionShell), Tipp-Knopf, Drag & Drop, Fragen (qHtml/bindQ),
                           Ausprobieren (openTry), Abschluss (finishMission), Diagramm-Editor (makeEditor)
-  10-mission1.js … 16-mission7.js   eine Datei pro Mission
+  10-mission1.js … 16-mission7.js   eine Datei pro Hauptmission
+  17-neben.js             Nebenmissionen: Truhen (TRUHEN), Freigabe (sideOpen), Ablauf (startSide/finishSide), Bausteine
+                          sideTry, gapTask (Lücken füllen), tableTask, orderTask, testTask, checkDesign, Missionsübersicht
+  18a-neben-leicht.js, 18b-neben-mittel.js, 18c-neben-schwer.js   je ein Paket mit 3 Nebenmissionen (SCFG[n], SRENDER[n])
   20-start.js             Startmenü, Spiel starten/laden
   99-loop.js              Spielschleife: Laufen, Kamera, Animationen der Automaten, Tore
 build.js                  Build-Skript
@@ -100,12 +104,13 @@ Zusätzlich gilt: **Bei einer unpassenden Eingabe bleibt der Automat in seinem Z
 
 Schlüssel in `CARDS`/`CARD_ORDER`: `zustand`, `uebergang`, `start`, `eingabe`, `merken`, `tabelle`, `diagramm`, `fehler`, `endzustand`, `ki`. Schlüssel nie umbenennen (sie stehen in Fortschrittscodes).
 
-## Nebenmissionen (9 Stück, je 3 als Paket freischaltbar)
+## Nebenmissionen (9 Stück, je 3 als Paket freischaltbar – alle umgesetzt)
 
-- Paket 1 leicht (nach Mission 2): Der Wasserspender, Die Taschenlampe, Der Ventilator
-- Paket 2 mittel (nach Mission 4): Die Waschmaschine, Der Fahrstuhl, Die Spieluhr
-- Paket 3 schwer (nach Mission 6): Das Fahrradschloss, Der Rätsel-Tresor, Dein eigener Automat
-- Sie liegen als Truhen auf der Insel verteilt und sind optional. (Noch nicht gebaut.)
+- Paket 1 leicht (nach Mission 2), eng begleitet: Der Wasserspender (Dorf; Eingabe/Ausgabe sortieren, Lücken füllen), Die Taschenlampe (Strand; Pfeile zu vorgegebenen Kreisen zeichnen, Startzustand), Der Ventilator (Dorf; Lücken füllen, „bleibt im Zustand“)
+- Paket 2 mittel (nach Mission 4): Die Waschmaschine (Leuchtturm; Zustandstabelle mit zwei „bleibt“-Zeilen), Der Fahrstuhl (Wald; Diagramm aus Tabelle zeichnen, Ablenker TÜR), Die Spieluhr (Leuchtturm; Eingaben in Reihenfolge bringen)
+- Paket 3 schwer (nach Mission 6), selbstständig: Das Fahrradschloss (Hafen; Diagramm mit Start- und Endzustand selbst zeichnen, Code 4-7-2), Der Rätsel-Tresor (Berg; 4 Fehler finden), Dein eigener Automat (Hafen; eigene Zustände/Eingaben eintippen, zeichnen, testen)
+- Goldene Truhen mit Symbol darüber: 🔒 gesperrt · ⭐ offen · ✅ geschafft. Offen, wenn das Paket freigegeben **und** die Hauptmission davor geschafft ist.
+- Kürzer als Hauptmissionen: Ausprobieren in der Truhe, keine Teilesuche, keine neuen Wissenskarten, Schritt wird nicht gespeichert (nur `nNdone`). Optional und beliebig oft wiederholbar. Am Ende Stern ⭐ und Hinweis auf die Seite „Nebenmissionen“ im Papier-Handbuch.
 
 ## Freigabe durch die Lehrkraft
 
@@ -118,7 +123,7 @@ Schlüssel in `CARDS`/`CARD_ORDER`: `zustand`, `uebergang`, `start`, `eingabe`, 
 - Jederzeit kopierbar über „Fortschritt“. Speichert genaue Position, Blickrichtung, Inventar, Wissenskarten, erledigte Missionen, aktuellen Schritt innerhalb einer Mission und Freigaben.
 - Mit dem Spielernamen verknüpft, mit Prüfsumme (`chk`) gegen Veränderung geschützt. Format: `INSEL-<base64url(JSON)>-<Prüfsumme>`.
 - **Codes aus älteren Versionen müssen nach jedem Update weiter funktionieren. Neue Felder nur ergänzen, nie umbenennen oder entfernen.** Geladen wird mit `Object.assign(newState(...), alterStand)`, fehlende Felder bekommen so ihren Standardwert.
-- Felder: `v` (1 = Prototyp, 2 = Mission 2, 3 = alle Missionen), `name`, `fig`, `col`, `x`, `z`, `ry`, `top` (1 = auf dem Gipfel), `inv` (Rucksack), `cards`, `f` (Merker: `intro`, `chest`, `k1`–`k3`, `kiste_<id>`, `g_<gegenstand>` = aufgehoben, `mNseen`, `mNdone`), `un` (Freigaben), `m1`–`m7` (Schritt der Mission), `d4`, `d7` (selbst gezeichnete Diagramme).
+- Felder: `v` (1 = Prototyp, 2 = Mission 2, 3 = alle Missionen), `name`, `fig`, `col`, `x`, `z`, `ry`, `top` (1 = auf dem Gipfel), `inv` (Rucksack), `cards`, `f` (Merker: `intro`, `chest`, `k1`–`k3`, `kiste_<id>`, `g_<gegenstand>` = aufgehoben, `mNseen`, `mNdone`, `nNdone` = Nebenmission N geschafft), `un` (Freigaben), `m1`–`m7` (Schritt der Mission), `d4`, `d7` (selbst gezeichnete Diagramme).
 - Alte Codes: Werkzeug/Fetzen, die schon im Rucksack sind, gelten als aufgehoben (`got()`).
 - `tests/alte-codes.json` enthält echte Codes aus dem Prototyp. Nie löschen; bei neuen Versionen gern Codes dazulegen.
 
@@ -127,10 +132,6 @@ Schlüssel in `CARDS`/`CARD_ORDER`: `zustand`, `uebergang`, `start`, `eingabe`, 
 - Entdecken: Der Automat nimmt Münzen, gibt aber nichts aus oder gibt zufällig Snacks aus.
 - Suchen: Drei Fetzen der Bedienungsanleitung liegen in grünen Kisten im Dorf.
 - Schritte: Fetzen ordnen → Eingabe/Ausgabe sortieren (Karte) → Diagramm WARTET/GELD DRIN vervollständigen + entdecken, dass „Taste drücken“ in WARTET nichts bewirkt (Karte) → Startzustand → Testen mit animiertem Automaten.
-
-## Nebenmissionen
-
-Noch nicht gebaut (9 Stück, siehe oben). In der Missionsübersicht stehen sie mit „Freigabe durch Lehrkraft“ bzw. „kommt bald“.
 
 ## Arbeitsweise
 
