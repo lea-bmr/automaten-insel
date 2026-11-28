@@ -1,6 +1,6 @@
 # Gestrandet auf der Automaten-Insel
 
-Lernspiel für Informatik in Klasse 6: Die Kinder reparieren die Automaten einer Insel und lernen dabei Zustände, Übergänge, Eingaben und Ausgaben kennen.
+Lernspiel für Informatik in Klasse 6: Die Kinder reparieren sieben Automaten einer Insel und lernen dabei Zustände, Übergänge, Eingaben und Ausgaben kennen.
 
 **Spielen:** `index.html` im Browser öffnen (Chrome oder Edge). Das Spiel läuft auch offline.
 

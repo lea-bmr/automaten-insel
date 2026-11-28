@@ -1,6 +1,6 @@
 {
   "name": "automaten-insel",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "Lernspiel Informatik Klasse 6: Gestrandet auf der Automaten-Insel",
   "scripts": {

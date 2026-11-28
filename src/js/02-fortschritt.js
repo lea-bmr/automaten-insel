@@ -4,9 +4,11 @@
 let S=null; // Spielstand
 // Felder des Spielstands. WICHTIG: Neue Felder nur ERGÄNZEN, nie umbenennen oder entfernen –
 // alte Fortschrittscodes werden mit Object.assign(newState(...), alterStand) geladen.
-// v: Version (1 = Prototyp, 2 = ab Mission 2) · x,z,ry: Position/Blickrichtung · inv: Inventar · cards: Wissenskarten
-// f: Merker (intro, chest, m1done, m2seen, k1..k3 = Kisten im Dorf, m2done) · un: Freigaben · m1,m2: aktueller Schritt der Mission
-function newState(name,fig,col){return{v:2,name,fig,col,x:4,z:60,ry:Math.PI,inv:[],cards:[],f:{},un:[],m1:0,m2:0};}
+// v: Version (1 = Prototyp, 2 = Mission 2, 3 = alle Missionen) · x,z,ry: Position/Blickrichtung · top: 1 = auf dem Gipfel
+// d4,d7: selbst gezeichnete Diagramme aus Mission 4 und 7 · inv: Inventar (Rucksack) · cards: Wissenskarten · un: Freigaben · m1..m7: aktueller Schritt der Mission
+// f: Merker – intro, chest (Werkzeugkiste offen), k1..k3 (Kisten im Dorf offen), kiste_<id> (weitere Kisten offen),
+//    g_<gegenstand> (Gegenstand aufgehoben), mNseen (Automat ausprobiert), mNdone (Mission geschafft)
+function newState(name,fig,col){return{v:3,name,fig,col,x:4,z:60,ry:Math.PI,top:0,inv:[],cards:[],f:{},un:[],m1:0,m2:0,m3:0,m4:0,m5:0,m6:0,m7:0,d4:null,d7:null};}
 function hsh(s){let h=2166136261>>>0; s="AUTOMATENINSEL#"+s.toUpperCase().replace(/\s+/g,""); for(let i=0;i<s.length;i++){h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0;} return h.toString(36);}
 function chk(s){let h=5381;for(let i=0;i<s.length;i++)h=(Math.imul(h,33)^s.charCodeAt(i))>>>0;return (h%1679616).toString(36).toUpperCase().padStart(4,"0");}
 function b64e(str){return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
