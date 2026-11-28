@@ -210,7 +210,7 @@ async function mission2() {
   await node("wartet");
   await next();
   // Schritt 5: Testen
-  const click = async (id) => { await page.click(id); await wait(420); };
+  const click = async (id) => { await page.click(id); await page.waitForFunction(() => !m2w.busy); await wait(50); };
   await click("#bKey");           // ohne Geld → bleibt in WARTET
   assert(await ev(() => m2w.active === "wartet" && m2w.wrong === 1), "Unpassende Eingabe ändert den Zustand");
   await click("#bCoin");
@@ -331,10 +331,11 @@ const savedCodes = {};
       assert(await page.isVisible("#hud"), `Alter Code ${name} lädt nicht: ` + (await page.textContent("#loadErr")));
       const st = await ev(() => ({ name: S.name, m2: S.m2, tx: TILDA.x }));
       assert(st.name === "Testkind Alt" && st.m2 === 0, `Alter Code ${name}: Stand falsch`);
+      const dorf = await ev(() => TILDA_SPOTS.dorf.x);
+      assert((st.tx === dorf) === (name === "m1_fertig_m2_frei"), `Alter Code ${name}: Tilda steht am falschen Ort`);
       await page.keyboard.press("m"); await wait(60); await page.keyboard.press("Escape");
       log(`alter Code „${name}“ lädt`);
     }
-    assert(await ev(() => TILDA.x === TILDA_SPOTS.dorf.x), "Alter Code mit Freigabe: Tilda nicht im Dorf");
 
     assert(errors.length === 0, "Konsolenfehler:\n" + errors.join("\n"));
     log("keine Konsolenfehler");

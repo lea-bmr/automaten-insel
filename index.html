@@ -107,12 +107,12 @@ svg text{font-family:"Segoe UI",sans-serif}
 .diag .hit{cursor:pointer}
 .labels{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
 /* Mission 2: Anleitungsfetzen, Textkarten, Snackautomat */
-.fetzen{background:#fffbe6;color:#10213a;border:2px solid #e0c97a;padding:12px 16px;width:280px;font-size:16px;line-height:1.35;cursor:grab;touch-action:none;box-shadow:0 3px 8px rgba(0,0,0,.2);clip-path:polygon(0 4%,8% 0,20% 5%,34% 1%,50% 4%,66% 0,80% 5%,92% 1%,100% 4%,99% 50%,100% 96%,90% 100%,76% 95%,60% 100%,44% 96%,28% 100%,14% 95%,0 100%,1% 50%)}
+.fetzen{background:#fffbe6;color:#10213a;border:2px solid #e0c97a;padding:9px 16px;width:360px;font-size:16px;line-height:1.3;cursor:grab;touch-action:none;box-shadow:0 3px 8px rgba(0,0,0,.2);clip-path:polygon(0 4%,8% 0,20% 5%,34% 1%,50% 4%,66% 0,80% 5%,92% 1%,100% 4%,99% 50%,100% 96%,90% 100%,76% 95%,60% 100%,44% 96%,28% 100%,14% 95%,0 100%,1% 50%)}
 .fetzen.wrong{outline:4px solid #e63946;animation:shake .35s}
-.slots{display:flex;flex-direction:column;gap:10px;align-items:center;margin-top:14px}
+.slots{display:flex;flex-direction:column;gap:6px;align-items:center;margin-top:10px}
 .slotrow{display:flex;align-items:center;gap:10px}
 .slotnr{font:900 italic 26px sans-serif;color:#1d3557;width:36px;text-align:right}
-.slot{width:310px;min-height:74px;border:3px dashed #1d3557;border-radius:12px;background:#f4f8ff;display:flex;align-items:center;justify-content:center;padding:4px}
+.slot{width:390px;min-height:62px;border:3px dashed #1d3557;border-radius:12px;background:#f4f8ff;display:flex;align-items:center;justify-content:center;padding:4px}
 .slot.hover{background:#fff6cc}
 .pic.tcard,.zone .pic.tcard{width:auto;min-width:120px;height:auto;padding:10px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;color:#1d3557;font-size:15px}
 .tcard .tic{font-size:30px;line-height:1.1}
@@ -782,13 +782,13 @@ function openSnackTry(){
   missionShell(Object.assign({},M2CFG,{step:()=>-1}),
     "Das ist der Snackautomat vom Dorf. Seit dem Sturm spinnt er. Wirf eine Münze ein und drück die Taste. Was passiert?",
     `${snackScene()}<div style="text-align:center;margin-top:10px"><button class="btn" id="bCoin">🪙 Münze einwerfen</button> <button class="btn blue" id="bKey">🔘 Taste drücken</button></div><div id="tryLog" style="text-align:center;font-weight:800;margin-top:10px;min-height:24px"></div>`,false);
-  snDisplay("?#!?","ERR0R","#ff2d2d");
+  snDisplay("?#!?","FEHLER","#ff2d2d");
   const log=t=>document.getElementById("tryLog").textContent=t;
   const check=()=>{if(w.coins>=1&&w.presses>=2){
     setBubble("Siehst du? Der Automat schluckt dein Geld und gibt nichts aus. Und manchmal fällt einfach so ein Snack heraus – ganz ohne Geld! Er hat <b>vergessen</b>, wie er funktioniert.<br>Die Bedienungsanleitung ist zerrissen. Die drei Fetzen liegen in den <b>grünen Kisten</b> im Dorf. Such sie!","good");
     const b=document.getElementById("bNext");b.textContent="🧾 Fetzen suchen ▶";
     enableNext(()=>{S.f.m2seen=1;autosave();ov.classList.add("hidden");mode="play";updTask();toast("Finde 3 Anleitungsfetzen in den grünen Kisten");});}};
-  document.getElementById("bCoin").onclick=()=>{w.coins++;snHideSnack();snAnim("snCoin","sn-coin");snDisplay("?#!?","ERR0R");log("Die Münze ist weg. Sonst passiert nichts.");check();};
+  document.getElementById("bCoin").onclick=()=>{w.coins++;snHideSnack();snAnim("snCoin","sn-coin");snDisplay("?#!?","FEHLER");log("Die Münze ist weg. Sonst passiert nichts.");check();};
   document.getElementById("bKey").onclick=()=>{w.presses++;snHideSnack();
     if(w.presses===2||w.presses%3===2){snAnim("snOut","sn-drop");log("Ein Snack fällt heraus – obwohl kein Geld drin ist!");}
     else log("Nichts passiert.");check();};
@@ -805,7 +805,7 @@ function renderM2(){
     const F=[{id:"f1",t:"Der Automat <b>wartet</b>. Wirf eine Münze ein."},{id:"f2",t:"Jetzt ist <b>Geld drin</b>. Drück die Taste für deinen Snack."},{id:"f3",t:"Nimm deinen Snack und dein Wechselgeld aus dem Fach. Der Automat <b>wartet</b> wieder."}];
     const shown=[F[1],F[2],F[0]];
     m2Shell("Super, du hast alle drei Fetzen der Bedienungsanleitung! Aber sie sind durcheinander. Zieh jeden Fetzen an die richtige Stelle: Was kommt <b>zuerst</b>?",
-      `<div class="cards" id="pool" style="min-height:90px">${shown.map(f=>`<div class="fetzen" data-id="${f.id}">🧾 ${f.t}</div>`).join("")}</div>
+      `<div class="cards" id="pool" style="min-height:76px">${shown.map(f=>`<div class="fetzen" data-id="${f.id}">🧾 ${f.t}</div>`).join("")}</div>
        <div class="slots">${[1,2,3].map(n=>`<div class="slotrow"><span class="slotnr">${n}.</span><div class="slot" data-pos="f${n}"></div></div>`).join("")}</div>
        <div style="text-align:center;margin-top:12px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
     setupDrag({item:".fetzen",targets:".slot,#pool",drop:(card,z)=>{if(z.classList.contains("slot")){const old=z.querySelector(".fetzen");if(old&&old!==card)document.getElementById("pool").appendChild(old);}z.appendChild(card);}});
@@ -1014,6 +1014,8 @@ function loop(){
   }
   if(mode==="menu")marker.visible=false;
   if(S&&mode!=="menu"&&Math.floor(t)%10===0&&Math.floor(t)!==loop.last){loop.last=Math.floor(t);autosave();}
+  // Ist ein Fenster (Mission, Handbuch …) offen, steht die Welt dahinter still: nur selten neu zeichnen, das spart Rechenleistung
+  if(mode==="ui"&&!ov.classList.contains("hidden")){loop.ui=(loop.ui||0)+dt;if(loop.ui<1)return;loop.ui=0;}
   renderer.render(scene,camera);
 }
 loop();

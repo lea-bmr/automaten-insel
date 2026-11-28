@@ -71,7 +71,7 @@ function renderM2(){
     const F=[{id:"f1",t:"Der Automat <b>wartet</b>. Wirf eine Münze ein."},{id:"f2",t:"Jetzt ist <b>Geld drin</b>. Drück die Taste für deinen Snack."},{id:"f3",t:"Nimm deinen Snack und dein Wechselgeld aus dem Fach. Der Automat <b>wartet</b> wieder."}];
     const shown=[F[1],F[2],F[0]];
     m2Shell("Super, du hast alle drei Fetzen der Bedienungsanleitung! Aber sie sind durcheinander. Zieh jeden Fetzen an die richtige Stelle: Was kommt <b>zuerst</b>?",
-      `<div class="cards" id="pool" style="min-height:90px">${shown.map(f=>`<div class="fetzen" data-id="${f.id}">🧾 ${f.t}</div>`).join("")}</div>
+      `<div class="cards" id="pool" style="min-height:76px">${shown.map(f=>`<div class="fetzen" data-id="${f.id}">🧾 ${f.t}</div>`).join("")}</div>
        <div class="slots">${[1,2,3].map(n=>`<div class="slotrow"><span class="slotnr">${n}.</span><div class="slot" data-pos="f${n}"></div></div>`).join("")}</div>
        <div style="text-align:center;margin-top:12px"><button class="btn blue" id="bCheck">Prüfen</button></div>`,false);
     setupDrag({item:".fetzen",targets:".slot,#pool",drop:(card,z)=>{if(z.classList.contains("slot")){const old=z.querySelector(".fetzen");if(old&&old!==card)document.getElementById("pool").appendChild(old);}z.appendChild(card);}});

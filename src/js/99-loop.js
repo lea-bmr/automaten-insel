@@ -47,6 +47,8 @@ function loop(){
   }
   if(mode==="menu")marker.visible=false;
   if(S&&mode!=="menu"&&Math.floor(t)%10===0&&Math.floor(t)!==loop.last){loop.last=Math.floor(t);autosave();}
+  // Ist ein Fenster (Mission, Handbuch …) offen, steht die Welt dahinter still: nur selten neu zeichnen, das spart Rechenleistung
+  if(mode==="ui"&&!ov.classList.contains("hidden")){loop.ui=(loop.ui||0)+dt;if(loop.ui<1)return;loop.ui=0;}
   renderer.render(scene,camera);
 }
 loop();
