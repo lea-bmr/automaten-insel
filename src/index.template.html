@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestrandet auf der Automaten-Insel</title>
+<style>
+/*@@STYLES@@*/
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<!-- START -->
+<div id="start">
+  <h1 class="title">Gestrandet auf der<br>Automaten-Insel<small>Informatik · Klasse 6</small></h1>
+  <div id="startBox" class="panel">
+    <div id="startMain">
+      <div class="row" style="justify-content:center;gap:16px">
+        <button class="btn" id="bNew">Neues Spiel</button>
+        <button class="btn blue" id="bLoad">Weiterspielen</button>
+      </div>
+    </div>
+    <div id="startNew" class="hidden">
+      <div style="font-weight:800;margin-bottom:6px">Dein Name</div>
+      <input type="text" id="inName" maxlength="20" placeholder="z. B. Lena">
+      <div style="font-weight:800;margin:12px 0 6px">Wähle deine Figur</div>
+      <div class="row" id="figs"></div>
+      <div style="font-weight:800;margin:12px 0 6px">Farbe</div>
+      <div class="row" id="cols"></div>
+      <div class="row" style="justify-content:space-between;margin-top:16px">
+        <button class="btn grey small" id="bBack1">Zurück</button>
+        <button class="btn" id="bGo">Los geht's!</button>
+      </div>
+    </div>
+    <div id="startLoad" class="hidden">
+      <div style="font-weight:800;margin-bottom:6px">Füge deinen Fortschrittscode ein</div>
+      <textarea id="inCode" rows="3" placeholder="INSEL-..."></textarea>
+      <div id="loadErr" style="color:#ffb3b3;font-weight:700;margin-top:6px"></div>
+      <div class="row" style="justify-content:space-between;margin-top:12px">
+        <button class="btn grey small" id="bBack2">Zurück</button>
+        <button class="btn blue" id="bLoadGo">Weiterspielen</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="task" class="panel"><div class="lbl">Deine Aufgabe</div><div class="txt" id="taskTxt"></div></div>
+  <div id="topbtns">
+    <button class="btn small blue" data-open="inv">🎒 Inventar <span style="opacity:.7">(I)</span></button>
+    <button class="btn small blue" data-open="book">📒 Handbuch <span style="opacity:.7">(H)</span></button>
+    <button class="btn small blue" data-open="mis">🗺️ Missionen <span style="opacity:.7">(M)</span></button>
+    <button class="btn small" data-open="save">💾 Fortschritt</button>
+    <button class="btn small grey" data-open="teach">🔒 Lehrkraft</button>
+  </div>
+  <div id="prompt" class="panel hidden"></div>
+  <div id="player" class="panel"></div>
+  <div id="keys" class="panel">⬆⬇⬅➡ laufen · <b>E</b> benutzen · <b>Esc</b> schließen</div>
+</div>
+<div id="dialog" class="panel hidden"><div class="face" id="dFace"></div><div class="who" id="dWho"></div><div class="say" id="dSay"></div><div class="more">Klick / E ▶</div></div>
+<div id="ov" class="overlay hidden"><div class="modal panel" id="ovBox"></div></div>
+<div id="toast" class="panel" style="opacity:0"></div>
+<div id="banner" class="hidden"><div class="title" id="bannerTxt"></div></div>
+
+<script>
+/*@@THREE@@*/
+</script>
+<script>
+/*@@GAME@@*/
+</script>
+</body>
+</html>
